@@ -25,8 +25,8 @@ namespace HYS.Controllers
             {
                 ActionKey = "NEW_RECORD",
                 ActionName = "Yeni Kayıt Aç",
-                KeyCombo = "Ctrl+N",
-                DefaultCombo = "Ctrl+N", UserId = CurrentUserId
+                KeyCombo = "Ctrl+A",
+                DefaultCombo = "Ctrl+A", UserId = CurrentUserId
             },
             new ShortcutSetting
             {
@@ -63,6 +63,15 @@ namespace HYS.Controllers
                     ? savedDefaults.Select(s => new ShortcutSetting { ActionKey = s.ActionKey, ActionName = s.ActionName, KeyCombo = s.KeyCombo, DefaultCombo = s.DefaultCombo, UserId = CurrentUserId }).ToList()
                     : GetDefaultShortcuts();
                 _context.ShortcutSettings.AddRange(list);
+                await _context.SaveChangesAsync();
+            }
+
+            var newRecordShortcut = list.FirstOrDefault(s => s.ActionKey == "NEW_RECORD");
+            if (newRecordShortcut?.DefaultCombo == "Ctrl+N")
+            {
+                if (newRecordShortcut.KeyCombo == "Ctrl+N")
+                    newRecordShortcut.KeyCombo = "Ctrl+A";
+                newRecordShortcut.DefaultCombo = "Ctrl+A";
                 await _context.SaveChangesAsync();
             }
 
@@ -105,7 +114,15 @@ namespace HYS.Controllers
             var existingList = await _context.ShortcutSettings.Where(s => s.UserId == CurrentUserId).OrderBy(s => s.Id).ToListAsync();
             foreach (var item in existingList)
             {
-                item.KeyCombo = item.DefaultCombo;
+                if (item.ActionKey == "NEW_RECORD")
+                {
+                    item.DefaultCombo = "Ctrl+A";
+                    item.KeyCombo = "Ctrl+A";
+                }
+                else
+                {
+                    item.KeyCombo = item.DefaultCombo;
+                }
             }
 
             await _context.SaveChangesAsync();

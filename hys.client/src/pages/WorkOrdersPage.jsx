@@ -12,6 +12,7 @@ import useTableGrouping from '../hooks/useTableGrouping';
 import useTablePreferences from '../hooks/useTablePreferences';
 import { paginateRows, sortRows, toggleSort } from '../utils/tableUtils';
 import ActionButton from '../components/ActionButton';
+import ActiveCancelActions from '../components/ActiveCancelActions';
 import PageFilterView, { PageFilterGroup } from '../components/PageFilterView';
 import PageViewTabs from '../components/PageViewTabs';
 import { filterWorkOrders } from '../utils/workOrderFilters';
@@ -139,10 +140,13 @@ function WorkOrdersPage() {
     const [detailLookups, setDetailLookups] = useState({ items: [], warehouses: [], personnel: [] });
     const [materialForm, setMaterialForm] = useState(emptyMaterialForm);
     const [editingMaterialId, setEditingMaterialId] = useState(null);
+    const [addingMaterialLine, setAddingMaterialLine] = useState(false);
     const [personnelForm, setPersonnelForm] = useState(emptyPersonnelForm);
     const [editingPersonnelId, setEditingPersonnelId] = useState(null);
+    const [addingPersonnelLine, setAddingPersonnelLine] = useState(false);
     const [serviceForm, setServiceForm] = useState(emptyServiceForm);
     const [editingServiceId, setEditingServiceId] = useState(null);
+    const [addingServiceLine, setAddingServiceLine] = useState(false);
     const [draftMaterials, setDraftMaterials] = useState([]);
     const [draftServices, setDraftServices] = useState([]);
     const [columnWidths, setColumnWidths] = useTablePreferences('work-orders', DEFAULT_WIDTHS);
@@ -439,8 +443,11 @@ function WorkOrdersPage() {
         setPersonnelForm(emptyPersonnelForm);
         setServiceForm(emptyServiceForm);
         setEditingMaterialId(null);
+        setAddingMaterialLine(false);
         setEditingPersonnelId(null);
+        setAddingPersonnelLine(false);
         setEditingServiceId(null);
+        setAddingServiceLine(false);
         if (tab !== 'main' && selectedOrder) await loadOrderDetails(selectedOrder.id, tab);
     };
     const saveMaterialLine = async (event) => {
@@ -465,6 +472,7 @@ function WorkOrdersPage() {
             if (!response.ok) throw new Error(await getErrorMessage(response, 'Malzeme satırı kaydedilemedi.'));
             setMaterialForm(emptyMaterialForm);
             setEditingMaterialId(null);
+            setAddingMaterialLine(false);
             await loadOrderDetails(selectedOrder.id, 'materials');
         } catch (saveError) {
             setDetailError(saveError.message);
@@ -498,6 +506,7 @@ function WorkOrdersPage() {
             if (!response.ok) throw new Error(await getErrorMessage(response, 'İş emri personeli kaydedilemedi.'));
             setPersonnelForm(emptyPersonnelForm);
             setEditingPersonnelId(null);
+            setAddingPersonnelLine(false);
             await loadOrderDetails(selectedOrder.id, 'personnel');
         } catch (saveError) {
             setDetailError(saveError.message);
@@ -534,6 +543,7 @@ function WorkOrdersPage() {
             if (!response.ok) throw new Error(await getErrorMessage(response, 'İş emri hizmeti kaydedilemedi.'));
             setServiceForm(emptyServiceForm);
             setEditingServiceId(null);
+            setAddingServiceLine(false);
             await loadOrderDetails(selectedOrder.id, 'services');
         } catch (saveError) {
             setDetailError(saveError.message);
@@ -740,6 +750,10 @@ function WorkOrdersPage() {
                             {editingId ? `İş Emri Düzenle (${orders.find((order) => order.id === editingId)?.number})` : 'Yeni İş Emri'}
                         </h2>
                         <form onSubmit={save} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: '12px' }}>
+                            <ActiveCancelActions
+                                submitAction={<ActionButton action="save" type="submit">Kaydet</ActionButton>}
+                                onCancel={() => setIsModalOpen(false)}
+                            />
                             <label style={{ gridColumn: '1 / -1', fontSize: '13px', fontWeight: 600 }}>
                                 Konu *
                                 <input required maxLength={150} value={formData.title} onChange={(event) => updateForm('title', event.target.value)} style={fieldStyle} />
@@ -851,10 +865,6 @@ function WorkOrdersPage() {
                                 </div>
                             )}
                             {error && <div role="alert" style={{ gridColumn: '1 / -1', padding: '10px' }}>{error}</div>}
-                            <div style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-                                <ActionButton action="cancel" variant="secondary" onClick={() => setIsModalOpen(false)}>İptal</ActionButton>
-                                <button type="submit" style={{ padding: '9px 18px', border: 0, borderRadius: '6px', backgroundColor: '#2563eb', color: '#ffffff', fontWeight: 600, cursor: 'pointer' }}>Kaydet</button>
-                            </div>
                         </form>
                     </div>
                 </div>
@@ -900,10 +910,10 @@ function WorkOrdersPage() {
                         >
                         {detailTab === 'main' ? (
                             <form onSubmit={save} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: '12px' }}>
-                                <div style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'flex-start', gap: '8px' }}>
-                                    <button type="submit" style={{ padding: '9px 18px', border: 0, borderRadius: '6px', backgroundColor: '#2563eb', color: '#ffffff', fontWeight: 600, cursor: 'pointer' }}>Kaydet</button>
-                                    <ActionButton action="cancel" variant="secondary" onClick={() => setIsDetailsOpen(false)}>İptal</ActionButton>
-                                </div>
+                                <ActiveCancelActions
+                                    submitAction={<ActionButton action="save" type="submit">Kaydet</ActionButton>}
+                                    onCancel={() => setIsDetailsOpen(false)}
+                                />
                                 <label style={{ gridColumn: '1 / -1', fontSize: '13px', fontWeight: 600 }}>
                                     Konu *
                                     <input required maxLength={150} value={formData.title} onChange={(event) => updateForm('title', event.target.value)} style={fieldStyle} />
@@ -951,150 +961,208 @@ function WorkOrdersPage() {
                             </form>
                         ) : detailLoading ? <p>Detaylar yükleniyor...</p> : detailTab === 'materials' ? (
                             <>
-                                {canManageMaterials && (
-                                    <form onSubmit={saveMaterialLine} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '10px', marginBottom: '16px', padding: '12px', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '8px' }}>
-                                        <label style={detailLabelStyle}>Malzeme *
-                                            <select required value={materialForm.itemId} onChange={(event) => setMaterialForm((current) => ({ ...current, itemId: event.target.value }))} style={fieldStyle}>
-                                                <option value="">Malzeme seçin</option>
-                                                {detailLookups.items.filter((item) => item.isActive).map((item) => <option key={item.id} value={item.id}>{item.code} - {item.name}</option>)}
-                                            </select>
-                                        </label>
-                                        <label style={detailLabelStyle}>Depo *
-                                            <select required value={materialForm.warehouseId} onChange={(event) => setMaterialForm((current) => ({ ...current, warehouseId: event.target.value }))} style={fieldStyle}>
-                                                <option value="">Depo seçin</option>
-                                                {detailLookups.warehouses.filter((warehouse) => warehouse.isActive).map((warehouse) => <option key={warehouse.id} value={warehouse.id}>{warehouse.code} - {warehouse.name}</option>)}
-                                            </select>
-                                        </label>
-                                        <label style={detailLabelStyle}>Miktar *
-                                            <input required min="0.01" step="0.01" type="number" value={materialForm.quantity} onChange={(event) => setMaterialForm((current) => ({ ...current, quantity: event.target.value }))} style={fieldStyle} />
-                                        </label>
-                                        {canViewCosts && <label style={detailLabelStyle}>Birim Maliyet
-                                            <input min="0" step="0.01" type="number" value={materialForm.unitPrice} onChange={(event) => setMaterialForm((current) => ({ ...current, unitPrice: event.target.value }))} style={fieldStyle} />
-                                        </label>}
-                                        <label style={{ ...detailLabelStyle, gridColumn: '1 / -1' }}>Açıklama
-                                            <input maxLength={500} value={materialForm.description} onChange={(event) => setMaterialForm((current) => ({ ...current, description: event.target.value }))} style={fieldStyle} />
-                                        </label>
-                                        <div style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-                                            {editingMaterialId && <ActionButton action="cancel" variant="secondary" onClick={() => { setEditingMaterialId(null); setMaterialForm(emptyMaterialForm); }}>Vazgeç</ActionButton>}
-                                            <ActionButton action={editingMaterialId ? 'edit' : 'add'} variant="secondary" type="submit">{editingMaterialId ? 'Malzeme Satırını Güncelle' : 'Malzeme Ekle'}</ActionButton>
-                                        </div>
-                                    </form>
-                                )}
-                                <div style={{ overflowX: 'auto', border: '1px solid #cbd5e1', borderRadius: '8px' }}>
-                                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
-                                        <thead><tr style={{ textAlign: 'left', background: '#f1f5f9' }}>
-                                            {['Malzeme', 'Depo', 'Miktar', ...(canViewCosts ? ['Birim Maliyet'] : []), 'Açıklama', ...(canManageMaterials ? ['İşlem'] : [])].map((label) => <th key={label} style={{ padding: '9px' }}>{label}</th>)}
-                                        </tr></thead>
-                                        <tbody>
-                                            {orderMaterials.map((line) => (
-                                                <tr key={line.id} style={{ borderTop: '1px solid #e2e8f0' }}>
-                                                    <td style={detailCellStyle}>{line.itemCode} - {line.itemName}</td>
-                                                    <td style={detailCellStyle}>{line.warehouseCode} - {line.warehouseName}</td>
-                                                    <td style={detailCellStyle}>{line.quantity}</td>
-                                                    {canViewCosts && <td style={detailCellStyle}>{line.unitPrice ?? '-'}</td>}
-                                                    <td style={detailCellStyle}>{line.description || '-'}</td>
-                                                    {canManageMaterials && <td style={detailCellStyle}>
-                                                        <ActionButton action="edit" variant="secondary" onClick={() => {
-                                                            setEditingMaterialId(line.id);
-                                                            setMaterialForm({ itemId: String(line.itemId), warehouseId: String(line.warehouseId), quantity: String(line.quantity), unitPrice: String(line.unitPrice ?? 0), description: line.description || '' });
-                                                        }}>Düzenle</ActionButton>
-                                                        <ActionButton action="delete" variant="secondary" onClick={() => deleteMaterialLine(line.id)}>Kaldır</ActionButton>
-                                                    </td>}
-                                                </tr>
-                                            ))}
-                                            {orderMaterials.length === 0 && <tr><td colSpan={canManageMaterials ? (canViewCosts ? 6 : 5) : (canViewCosts ? 5 : 4)} style={{ padding: '20px', textAlign: 'center', color: '#64748b' }}>Bu iş emrinde malzeme yok.</td></tr>}
-                                        </tbody>
-                                    </table>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', marginBottom: '10px' }}>
+                                    <strong>Malzemeler</strong>
+                                    {canManageMaterials && !addingMaterialLine && editingMaterialId === null && (
+                                        <ActionButton action="add" variant="secondary" onClick={() => { setMaterialForm(emptyMaterialForm); setAddingMaterialLine(true); }}>Satır Ekle</ActionButton>
+                                    )}
                                 </div>
+                                <form onSubmit={saveMaterialLine}>
+                                    <div style={{ overflowX: 'auto', border: '1px solid #cbd5e1', borderRadius: '8px' }}>
+                                        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+                                            <thead><tr style={{ textAlign: 'left', background: '#f1f5f9' }}>
+                                                {['Malzeme', 'Depo', 'Miktar', ...(canViewCosts ? ['Birim Maliyet'] : []), 'Açıklama', ...(canManageMaterials ? ['İşlem'] : [])].map((label) => <th key={label} style={{ padding: '9px' }}>{label}</th>)}
+                                            </tr></thead>
+                                            <tbody>
+                                                {orderMaterials.map((line) => editingMaterialId === line.id ? (
+                                                    <tr key={line.id}>
+                                                        <td style={detailCellStyle}>
+                                                            <select aria-label="Malzeme" required value={materialForm.itemId} onChange={(event) => setMaterialForm((current) => ({ ...current, itemId: event.target.value }))} style={fieldStyle}>
+                                                                <option value="">Malzeme seçin</option>
+                                                                {detailLookups.items.filter((item) => item.isActive).map((item) => <option key={item.id} value={item.id}>{item.code} - {item.name}</option>)}
+                                                            </select>
+                                                        </td>
+                                                        <td style={detailCellStyle}>
+                                                            <select aria-label="Depo" required value={materialForm.warehouseId} onChange={(event) => setMaterialForm((current) => ({ ...current, warehouseId: event.target.value }))} style={fieldStyle}>
+                                                                <option value="">Depo seçin</option>
+                                                                {detailLookups.warehouses.filter((warehouse) => warehouse.isActive).map((warehouse) => <option key={warehouse.id} value={warehouse.id}>{warehouse.code} - {warehouse.name}</option>)}
+                                                            </select>
+                                                        </td>
+                                                        <td style={detailCellStyle}><input aria-label="Miktar" required min="0.01" step="0.01" type="number" value={materialForm.quantity} onChange={(event) => setMaterialForm((current) => ({ ...current, quantity: event.target.value }))} style={fieldStyle} /></td>
+                                                        {canViewCosts && <td style={detailCellStyle}><input aria-label="Birim Maliyet" min="0" step="0.01" type="number" value={materialForm.unitPrice} onChange={(event) => setMaterialForm((current) => ({ ...current, unitPrice: event.target.value }))} style={fieldStyle} /></td>}
+                                                        <td style={detailCellStyle}><input aria-label="Açıklama" maxLength={500} value={materialForm.description} onChange={(event) => setMaterialForm((current) => ({ ...current, description: event.target.value }))} style={fieldStyle} /></td>
+                                                        <td style={detailCellStyle}>
+                                                            <div className="hys-editor-action-buttons">
+                                                                <ActionButton action="save" type="submit">Kaydet</ActionButton>
+                                                                <ActionButton action="cancel" variant="secondary" onClick={() => { setEditingMaterialId(null); setMaterialForm(emptyMaterialForm); }}>Vazgeç</ActionButton>
+                                                            </div>
+                                                        </td>
+                                                    </tr>
+                                                ) : (
+                                                    <tr key={line.id} style={{ borderTop: '1px solid #e2e8f0' }}>
+                                                        <td style={detailCellStyle}>{line.itemCode} - {line.itemName}</td>
+                                                        <td style={detailCellStyle}>{line.warehouseCode} - {line.warehouseName}</td>
+                                                        <td style={detailCellStyle}>{line.quantity}</td>
+                                                        {canViewCosts && <td style={detailCellStyle}>{line.unitPrice ?? '-'}</td>}
+                                                        <td style={detailCellStyle}>{line.description || '-'}</td>
+                                                        {canManageMaterials && <td style={detailCellStyle}>
+                                                            <ActionButton action="edit" variant="secondary" onClick={() => { setAddingMaterialLine(false); setEditingMaterialId(line.id); setMaterialForm({ itemId: String(line.itemId), warehouseId: String(line.warehouseId), quantity: String(line.quantity), unitPrice: String(line.unitPrice ?? 0), description: line.description || '' }); }}>Düzenle</ActionButton>
+                                                            <ActionButton action="delete" variant="secondary" onClick={() => deleteMaterialLine(line.id)}>Kaldır</ActionButton>
+                                                        </td>}
+                                                    </tr>
+                                                ))}
+                                                {addingMaterialLine && (
+                                                    <tr key="new-material">
+                                                        <td style={detailCellStyle}>
+                                                            <select aria-label="Malzeme" required value={materialForm.itemId} onChange={(event) => setMaterialForm((current) => ({ ...current, itemId: event.target.value }))} style={fieldStyle}>
+                                                                <option value="">Malzeme seçin</option>
+                                                                {detailLookups.items.filter((item) => item.isActive).map((item) => <option key={item.id} value={item.id}>{item.code} - {item.name}</option>)}
+                                                            </select>
+                                                        </td>
+                                                        <td style={detailCellStyle}>
+                                                            <select aria-label="Depo" required value={materialForm.warehouseId} onChange={(event) => setMaterialForm((current) => ({ ...current, warehouseId: event.target.value }))} style={fieldStyle}>
+                                                                <option value="">Depo seçin</option>
+                                                                {detailLookups.warehouses.filter((warehouse) => warehouse.isActive).map((warehouse) => <option key={warehouse.id} value={warehouse.id}>{warehouse.code} - {warehouse.name}</option>)}
+                                                            </select>
+                                                        </td>
+                                                        <td style={detailCellStyle}><input aria-label="Miktar" required min="0.01" step="0.01" type="number" value={materialForm.quantity} onChange={(event) => setMaterialForm((current) => ({ ...current, quantity: event.target.value }))} style={fieldStyle} /></td>
+                                                        {canViewCosts && <td style={detailCellStyle}><input aria-label="Birim Maliyet" min="0" step="0.01" type="number" value={materialForm.unitPrice} onChange={(event) => setMaterialForm((current) => ({ ...current, unitPrice: event.target.value }))} style={fieldStyle} /></td>}
+                                                        <td style={detailCellStyle}><input aria-label="Açıklama" maxLength={500} value={materialForm.description} onChange={(event) => setMaterialForm((current) => ({ ...current, description: event.target.value }))} style={fieldStyle} /></td>
+                                                        <td style={detailCellStyle}>
+                                                            <div className="hys-editor-action-buttons">
+                                                                <ActionButton action="save" type="submit">Ekle</ActionButton>
+                                                                <ActionButton action="cancel" variant="secondary" onClick={() => { setAddingMaterialLine(false); setMaterialForm(emptyMaterialForm); }}>Vazgeç</ActionButton>
+                                                            </div>
+                                                        </td>
+                                                    </tr>
+                                                )}
+                                                {orderMaterials.length === 0 && !addingMaterialLine && <tr><td colSpan={canManageMaterials ? (canViewCosts ? 6 : 5) : (canViewCosts ? 5 : 4)} style={{ padding: '20px', textAlign: 'center', color: '#64748b' }}>Bu iş emrinde malzeme yok.</td></tr>}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </form>
                             </>
                         ) : detailTab === 'services' ? (
                             <>
-                                {canUpdate && (
-                                    <form onSubmit={saveServiceLine} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '10px', marginBottom: '16px', padding: '12px', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '8px' }}>
-                                        <label style={{ ...detailLabelStyle, gridColumn: '1 / -1' }}>Hizmet Adı *
-                                            <input required maxLength={150} value={serviceForm.name} onChange={(event) => setServiceForm((current) => ({ ...current, name: event.target.value }))} style={fieldStyle} />
-                                        </label>
-                                        <label style={detailLabelStyle}>Miktar *
-                                            <input required min="0.01" step="0.01" type="number" value={serviceForm.quantity} onChange={(event) => setServiceForm((current) => ({ ...current, quantity: event.target.value }))} style={fieldStyle} />
-                                        </label>
-                                        {canViewCosts && <label style={detailLabelStyle}>Birim Fiyat
-                                            <input min="0" step="0.01" type="number" value={serviceForm.unitPrice} onChange={(event) => setServiceForm((current) => ({ ...current, unitPrice: event.target.value }))} style={fieldStyle} />
-                                        </label>}
-                                        <label style={{ ...detailLabelStyle, gridColumn: '1 / -1' }}>Açıklama
-                                            <input maxLength={500} value={serviceForm.description} onChange={(event) => setServiceForm((current) => ({ ...current, description: event.target.value }))} style={fieldStyle} />
-                                        </label>
-                                        <div style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-                                            {editingServiceId && <ActionButton action="cancel" variant="secondary" onClick={() => { setEditingServiceId(null); setServiceForm(emptyServiceForm); }}>Vazgeç</ActionButton>}
-                                            <ActionButton action={editingServiceId ? 'edit' : 'add'} variant="secondary" type="submit">{editingServiceId ? 'Hizmet Satırını Güncelle' : 'Hizmet Ekle'}</ActionButton>
-                                        </div>
-                                    </form>
-                                )}
-                                <div style={{ overflowX: 'auto', border: '1px solid #cbd5e1', borderRadius: '8px' }}>
-                                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
-                                        <thead><tr style={{ textAlign: 'left', background: '#f1f5f9' }}>
-                                            {['Hizmet', 'Miktar', ...(canViewCosts ? ['Birim Fiyat', 'Toplam'] : []), 'Açıklama', ...(canUpdate ? ['İşlem'] : [])].map((label) => <th key={label} style={{ padding: '9px' }}>{label}</th>)}
-                                        </tr></thead>
-                                        <tbody>
-                                            {orderServices.map((line) => (
-                                                <tr key={line.id} style={{ borderTop: '1px solid #e2e8f0' }}>
-                                                    <td style={detailCellStyle}>{line.name}</td>
-                                                    <td style={detailCellStyle}>{line.quantity}</td>
-                                                    {canViewCosts && <><td style={detailCellStyle}>{line.unitPrice ?? '-'}</td><td style={detailCellStyle}>{line.totalPrice ?? '-'}</td></>}
-                                                    <td style={detailCellStyle}>{line.description || '-'}</td>
-                                                    {canUpdate && <td style={detailCellStyle}>
-                                                        <ActionButton action="edit" variant="secondary" onClick={() => { setEditingServiceId(line.id); setServiceForm({ name: line.name, quantity: String(line.quantity), unitPrice: String(line.unitPrice ?? 0), description: line.description || '' }); }}>Düzenle</ActionButton>
-                                                        <ActionButton action="delete" variant="secondary" onClick={() => deleteServiceLine(line.id)}>Kaldır</ActionButton>
-                                                    </td>}
-                                                </tr>
-                                            ))}
-                                            {orderServices.length === 0 && <tr><td colSpan={canUpdate ? (canViewCosts ? 6 : 4) : (canViewCosts ? 5 : 3)} style={{ padding: '20px', textAlign: 'center', color: '#64748b' }}>Bu iş emrine hizmet eklenmemiş.</td></tr>}
-                                        </tbody>
-                                    </table>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', marginBottom: '10px' }}>
+                                    <strong>Hizmetler</strong>
+                                    {canUpdate && !addingServiceLine && editingServiceId === null && (
+                                        <ActionButton action="add" variant="secondary" onClick={() => { setServiceForm(emptyServiceForm); setAddingServiceLine(true); }}>Satır Ekle</ActionButton>
+                                    )}
                                 </div>
+                                <form onSubmit={saveServiceLine}>
+                                    <div style={{ overflowX: 'auto', border: '1px solid #cbd5e1', borderRadius: '8px' }}>
+                                        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+                                            <thead><tr style={{ textAlign: 'left', background: '#f1f5f9' }}>
+                                                {['Hizmet', 'Miktar', ...(canViewCosts ? ['Birim Fiyat', 'Toplam'] : []), 'Açıklama', ...(canUpdate ? ['İşlem'] : [])].map((label) => <th key={label} style={{ padding: '9px' }}>{label}</th>)}
+                                            </tr></thead>
+                                            <tbody>
+                                                {orderServices.map((line) => editingServiceId === line.id ? (
+                                                    <tr key={line.id}>
+                                                        <td style={detailCellStyle}><input aria-label="Hizmet Adı" required maxLength={150} value={serviceForm.name} onChange={(event) => setServiceForm((current) => ({ ...current, name: event.target.value }))} style={fieldStyle} /></td>
+                                                        <td style={detailCellStyle}><input aria-label="Miktar" required min="0.01" step="0.01" type="number" value={serviceForm.quantity} onChange={(event) => setServiceForm((current) => ({ ...current, quantity: event.target.value }))} style={fieldStyle} /></td>
+                                                        {canViewCosts && <><td style={detailCellStyle}><input aria-label="Birim Fiyat" min="0" step="0.01" type="number" value={serviceForm.unitPrice} onChange={(event) => setServiceForm((current) => ({ ...current, unitPrice: event.target.value }))} style={fieldStyle} /></td><td style={detailCellStyle}>{line.totalPrice ?? '-'}</td></>}
+                                                        <td style={detailCellStyle}><input aria-label="Açıklama" maxLength={500} value={serviceForm.description} onChange={(event) => setServiceForm((current) => ({ ...current, description: event.target.value }))} style={fieldStyle} /></td>
+                                                        <td style={detailCellStyle}>
+                                                            <div className="hys-editor-action-buttons">
+                                                                <ActionButton action="save" type="submit">Kaydet</ActionButton>
+                                                                <ActionButton action="cancel" variant="secondary" onClick={() => { setEditingServiceId(null); setServiceForm(emptyServiceForm); }}>Vazgeç</ActionButton>
+                                                            </div>
+                                                        </td>
+                                                    </tr>
+                                                ) : (
+                                                    <tr key={line.id} style={{ borderTop: '1px solid #e2e8f0' }}>
+                                                        <td style={detailCellStyle}>{line.name}</td>
+                                                        <td style={detailCellStyle}>{line.quantity}</td>
+                                                        {canViewCosts && <><td style={detailCellStyle}>{line.unitPrice ?? '-'}</td><td style={detailCellStyle}>{line.totalPrice ?? '-'}</td></>}
+                                                        <td style={detailCellStyle}>{line.description || '-'}</td>
+                                                        {canUpdate && <td style={detailCellStyle}>
+                                                            <ActionButton action="edit" variant="secondary" onClick={() => { setAddingServiceLine(false); setEditingServiceId(line.id); setServiceForm({ name: line.name, quantity: String(line.quantity), unitPrice: String(line.unitPrice ?? 0), description: line.description || '' }); }}>Düzenle</ActionButton>
+                                                            <ActionButton action="delete" variant="secondary" onClick={() => deleteServiceLine(line.id)}>Kaldır</ActionButton>
+                                                        </td>}
+                                                    </tr>
+                                                ))}
+                                                {addingServiceLine && (
+                                                    <tr key="new-service">
+                                                        <td style={detailCellStyle}><input aria-label="Hizmet Adı" required maxLength={150} value={serviceForm.name} onChange={(event) => setServiceForm((current) => ({ ...current, name: event.target.value }))} style={fieldStyle} /></td>
+                                                        <td style={detailCellStyle}><input aria-label="Miktar" required min="0.01" step="0.01" type="number" value={serviceForm.quantity} onChange={(event) => setServiceForm((current) => ({ ...current, quantity: event.target.value }))} style={fieldStyle} /></td>
+                                                        {canViewCosts && <><td style={detailCellStyle}><input aria-label="Birim Fiyat" min="0" step="0.01" type="number" value={serviceForm.unitPrice} onChange={(event) => setServiceForm((current) => ({ ...current, unitPrice: event.target.value }))} style={fieldStyle} /></td><td style={detailCellStyle}>-</td></>}
+                                                        <td style={detailCellStyle}><input aria-label="Açıklama" maxLength={500} value={serviceForm.description} onChange={(event) => setServiceForm((current) => ({ ...current, description: event.target.value }))} style={fieldStyle} /></td>
+                                                        <td style={detailCellStyle}>
+                                                            <div className="hys-editor-action-buttons">
+                                                                <ActionButton action="save" type="submit">Ekle</ActionButton>
+                                                                <ActionButton action="cancel" variant="secondary" onClick={() => { setAddingServiceLine(false); setServiceForm(emptyServiceForm); }}>Vazgeç</ActionButton>
+                                                            </div>
+                                                        </td>
+                                                    </tr>
+                                                )}
+                                                {orderServices.length === 0 && !addingServiceLine && <tr><td colSpan={canUpdate ? (canViewCosts ? 6 : 4) : (canViewCosts ? 5 : 3)} style={{ padding: '20px', textAlign: 'center', color: '#64748b' }}>Bu iş emrine hizmet eklenmemiş.</td></tr>}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </form>
                             </>
                         ) : (
                             <>
-                                {canUpdate && (
-                                    <form onSubmit={savePersonnelLine} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '10px', marginBottom: '16px', padding: '12px', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '8px' }}>
-                                        {!editingPersonnelId && <label style={detailLabelStyle}>Personel *
-                                            <select required value={personnelForm.personnelId} onChange={(event) => setPersonnelForm((current) => ({ ...current, personnelId: event.target.value }))} style={fieldStyle}>
-                                                <option value="">Personel seçin</option>
-                                                {detailLookups.personnel.filter((person) => person.isActive && !orderPersonnel.some((line) => line.personnelId === person.id)).map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
-                                            </select>
-                                        </label>}
-                                        <label style={detailLabelStyle}>Çalışma Saati
-                                            <input min="0" max="10000" step="0.25" type="number" value={personnelForm.hoursWorked} onChange={(event) => setPersonnelForm((current) => ({ ...current, hoursWorked: event.target.value }))} style={fieldStyle} />
-                                        </label>
-                                        <label style={{ ...detailLabelStyle, gridColumn: '1 / -1' }}>Açıklama
-                                            <input maxLength={500} value={personnelForm.description} onChange={(event) => setPersonnelForm((current) => ({ ...current, description: event.target.value }))} style={fieldStyle} />
-                                        </label>
-                                        <div style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-                                            {editingPersonnelId && <ActionButton action="cancel" variant="secondary" onClick={() => { setEditingPersonnelId(null); setPersonnelForm(emptyPersonnelForm); }}>Vazgeç</ActionButton>}
-                                            <ActionButton action={editingPersonnelId ? 'edit' : 'add'} variant="secondary" type="submit">{editingPersonnelId ? 'Çalışanı Güncelle' : 'Çalışan Ekle'}</ActionButton>
-                                        </div>
-                                    </form>
-                                )}
-                                <div style={{ overflowX: 'auto', border: '1px solid #cbd5e1', borderRadius: '8px' }}>
-                                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
-                                        <thead><tr style={{ textAlign: 'left', background: '#f1f5f9' }}>
-                                            {['Personel', 'Çalışma Saati', 'Açıklama', ...(canUpdate ? ['İşlem'] : [])].map((label) => <th key={label} style={{ padding: '9px' }}>{label}</th>)}
-                                        </tr></thead>
-                                        <tbody>
-                                            {orderPersonnel.map((line) => (
-                                                <tr key={line.id} style={{ borderTop: '1px solid #e2e8f0' }}>
-                                                    <td style={detailCellStyle}>{line.personnelName}</td>
-                                                    <td style={detailCellStyle}>{line.hoursWorked ?? '-'}</td>
-                                                    <td style={detailCellStyle}>{line.description || '-'}</td>
-                                                    {canUpdate && <td style={detailCellStyle}>
-                                                        <ActionButton action="edit" variant="secondary" onClick={() => { setEditingPersonnelId(line.id); setPersonnelForm({ personnelId: String(line.personnelId), hoursWorked: String(line.hoursWorked ?? ''), description: line.description || '' }); }}>Düzenle</ActionButton>
-                                                        <ActionButton action="delete" variant="secondary" onClick={() => deletePersonnelLine(line.id)}>Kaldır</ActionButton>
-                                                    </td>}
-                                                </tr>
-                                            ))}
-                                            {orderPersonnel.length === 0 && <tr><td colSpan={canUpdate ? 4 : 3} style={{ padding: '20px', textAlign: 'center', color: '#64748b' }}>Bu iş emrine çalışan eklenmemiş.</td></tr>}
-                                        </tbody>
-                                    </table>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', marginBottom: '10px' }}>
+                                    <strong>Personel</strong>
+                                    {canUpdate && !addingPersonnelLine && editingPersonnelId === null && (
+                                        <ActionButton action="add" variant="secondary" onClick={() => { setPersonnelForm(emptyPersonnelForm); setAddingPersonnelLine(true); }}>Satır Ekle</ActionButton>
+                                    )}
                                 </div>
+                                <form onSubmit={savePersonnelLine}>
+                                    <div style={{ overflowX: 'auto', border: '1px solid #cbd5e1', borderRadius: '8px' }}>
+                                        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+                                            <thead><tr style={{ textAlign: 'left', background: '#f1f5f9' }}>
+                                                {['Personel', 'Çalışma Saati', 'Açıklama', ...(canUpdate ? ['İşlem'] : [])].map((label) => <th key={label} style={{ padding: '9px' }}>{label}</th>)}
+                                            </tr></thead>
+                                            <tbody>
+                                                {orderPersonnel.map((line) => editingPersonnelId === line.id ? (
+                                                    <tr key={line.id}>
+                                                        <td style={detailCellStyle}>{line.personnelName}</td>
+                                                        <td style={detailCellStyle}><input aria-label="Çalışma Saati" min="0" max="10000" step="0.25" type="number" value={personnelForm.hoursWorked} onChange={(event) => setPersonnelForm((current) => ({ ...current, hoursWorked: event.target.value }))} style={fieldStyle} /></td>
+                                                        <td style={detailCellStyle}><input aria-label="Açıklama" maxLength={500} value={personnelForm.description} onChange={(event) => setPersonnelForm((current) => ({ ...current, description: event.target.value }))} style={fieldStyle} /></td>
+                                                        <td style={detailCellStyle}>
+                                                            <div className="hys-editor-action-buttons">
+                                                                <ActionButton action="save" type="submit">Kaydet</ActionButton>
+                                                                <ActionButton action="cancel" variant="secondary" onClick={() => { setEditingPersonnelId(null); setPersonnelForm(emptyPersonnelForm); }}>Vazgeç</ActionButton>
+                                                            </div>
+                                                        </td>
+                                                    </tr>
+                                                ) : (
+                                                    <tr key={line.id} style={{ borderTop: '1px solid #e2e8f0' }}>
+                                                        <td style={detailCellStyle}>{line.personnelName}</td>
+                                                        <td style={detailCellStyle}>{line.hoursWorked ?? '-'}</td>
+                                                        <td style={detailCellStyle}>{line.description || '-'}</td>
+                                                        {canUpdate && <td style={detailCellStyle}>
+                                                            <ActionButton action="edit" variant="secondary" onClick={() => { setAddingPersonnelLine(false); setEditingPersonnelId(line.id); setPersonnelForm({ personnelId: String(line.personnelId), hoursWorked: String(line.hoursWorked ?? ''), description: line.description || '' }); }}>Düzenle</ActionButton>
+                                                            <ActionButton action="delete" variant="secondary" onClick={() => deletePersonnelLine(line.id)}>Kaldır</ActionButton>
+                                                        </td>}
+                                                    </tr>
+                                                ))}
+                                                {addingPersonnelLine && (
+                                                    <tr key="new-personnel">
+                                                        <td style={detailCellStyle}>
+                                                            <select aria-label="Personel" required value={personnelForm.personnelId} onChange={(event) => setPersonnelForm((current) => ({ ...current, personnelId: event.target.value }))} style={fieldStyle}>
+                                                                <option value="">Personel seçin</option>
+                                                                {detailLookups.personnel.filter((person) => person.isActive && !orderPersonnel.some((line) => line.personnelId === person.id)).map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
+                                                            </select>
+                                                        </td>
+                                                        <td style={detailCellStyle}><input aria-label="Çalışma Saati" min="0" max="10000" step="0.25" type="number" value={personnelForm.hoursWorked} onChange={(event) => setPersonnelForm((current) => ({ ...current, hoursWorked: event.target.value }))} style={fieldStyle} /></td>
+                                                        <td style={detailCellStyle}><input aria-label="Açıklama" maxLength={500} value={personnelForm.description} onChange={(event) => setPersonnelForm((current) => ({ ...current, description: event.target.value }))} style={fieldStyle} /></td>
+                                                        <td style={detailCellStyle}>
+                                                            <div className="hys-editor-action-buttons">
+                                                                <ActionButton action="save" type="submit">Ekle</ActionButton>
+                                                                <ActionButton action="cancel" variant="secondary" onClick={() => { setAddingPersonnelLine(false); setPersonnelForm(emptyPersonnelForm); }}>Vazgeç</ActionButton>
+                                                            </div>
+                                                        </td>
+                                                    </tr>
+                                                )}
+                                                {orderPersonnel.length === 0 && !addingPersonnelLine && <tr><td colSpan={canUpdate ? 4 : 3} style={{ padding: '20px', textAlign: 'center', color: '#64748b' }}>Bu iş emrine çalışan eklenmemiş.</td></tr>}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </form>
                             </>
                         )}
                         </div>

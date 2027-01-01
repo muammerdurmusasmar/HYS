@@ -164,7 +164,7 @@ export default function MaterialScopesPage({ shortcutMap = {}, isShortcutModalOp
                 formRef.current?.requestSubmit();
                 return;
             }
-            if (!isEditorOpen && pressed === String(shortcutMap.NEW_RECORD || 'Ctrl+N').toLowerCase()) {
+            if (!isEditorOpen && pressed === String(shortcutMap.NEW_RECORD || 'Ctrl+A').toLowerCase()) {
                 const tag = event.target?.tagName?.toUpperCase();
                 if (!['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) {
                     event.preventDefault();
@@ -298,7 +298,7 @@ export default function MaterialScopesPage({ shortcutMap = {}, isShortcutModalOp
             {error && <div role="alert" style={{ marginBottom: 14, padding: 12, color: '#991b1b', background: '#fee2e2', borderRadius: 8 }}>{error}</div>}
             {loading ? <p>Kapsamlar yükleniyor...</p> : <>
                 <div className="hys-table-actions" role="toolbar" aria-label="Kapsam tablosu işlemleri">
-                    <ActionButton action="add" onClick={openAdd} disabled={!hasPermission('items.create')}>Ekle ({shortcutMap.NEW_RECORD || 'Ctrl+N'})</ActionButton>
+                    <ActionButton action="add" onClick={openAdd} disabled={!hasPermission('items.create')}>Ekle ({shortcutMap.NEW_RECORD || 'Ctrl+A'})</ActionButton>
                     <ActionButton action="edit" variant="edit" onClick={() => openEdit(selected)} disabled={!selected || !hasPermission('items.update')}>Düzenle ({shortcutMap.EDIT_RECORD || 'Ctrl+D'})</ActionButton>
                     <ListToolbarCount>Filtrelenen: {totalCount} / Toplam: {rows.length}</ListToolbarCount>
                 </div>

@@ -65,7 +65,7 @@ const findMenuScreenPath = (nodes, screenId, ancestors = []) => {
 };
 
 const DEFAULT_SHORTCUT_MAP = {
-    NEW_RECORD: 'Ctrl+N',
+    NEW_RECORD: 'Ctrl+A',
     EDIT_RECORD: 'Ctrl+D',
     SAVE_RECORD: 'Ctrl+S',
     CLOSE_MODAL: 'Escape',
@@ -337,7 +337,9 @@ function App() {
                 return;
             }
 
-            if (e.key === 'Escape') {
+            const pressedCombo = eventToCombo(e)?.toLowerCase();
+            const closeCombo = String(shortcutMap.CLOSE_MODAL || 'Escape').toLowerCase();
+            if (pressedCombo === closeCombo) {
                 const main = document.querySelector('main');
                 const isVisible = (element) => element.getClientRects().length > 0;
                 const dialog = Array.from(main?.querySelectorAll('[role="dialog"]') || [])
@@ -390,11 +392,30 @@ function App() {
                 }
             }
 
-            if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'n') {
-                if (authStatus.state !== 'authenticated') return;
-                e.preventDefault();
-                e.stopImmediatePropagation();
+            if (authStatus.state === 'authenticated'
+                && pressedCombo === String(shortcutMap.SAVE_RECORD || 'Ctrl+S').toLowerCase()) {
+                const main = document.querySelector('main');
+                const isVisible = (element) => element.getClientRects().length > 0;
+                const editorForms = Array.from(main?.querySelectorAll('form') || [])
+                    .filter(isVisible)
+                    .filter((form) => form.matches(
+                        '.hys-full-page-editor form, [role="dialog"] form, form[role="dialog"]'
+                    ) || Boolean(form.querySelector('.hys-editor-actions')));
+                const activeForm = e.target?.closest?.('form');
+                const form = activeForm && editorForms.includes(activeForm)
+                    ? activeForm
+                    : editorForms[editorForms.length - 1];
+                const submitButton = form?.querySelector('button[type="submit"]:not(:disabled), input[type="submit"]:not(:disabled)');
+                if (submitButton) {
+                    e.preventDefault();
+                    e.stopImmediatePropagation();
+                    submitButton.click();
+                    return;
+                }
+            }
 
+            if (authStatus.state === 'authenticated'
+                && pressedCombo === String(shortcutMap.NEW_RECORD || 'Ctrl+A').toLowerCase()) {
                 const target = e.target;
                 const tag = target?.tagName?.toUpperCase();
                 const isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable;
@@ -405,11 +426,13 @@ function App() {
                         const addButton = Array.from(main?.querySelectorAll('[data-new-record="true"]:not(:disabled)') || [])
                             .find((button) => button.getClientRects().length > 0);
                         if (addButton) {
+                            e.preventDefault();
+                            e.stopImmediatePropagation();
                             addButton.click();
+                            return;
                         }
                     }
                 }
-                return;
             }
 
             if (!isCapturingFavoriteKey) {
@@ -434,7 +457,7 @@ function App() {
 
         window.addEventListener('keydown', handleKeyDown, true);
         return () => window.removeEventListener('keydown', handleKeyDown, true);
-    }, [authStatus.state, isShortcutModalOpen, capturingKey, isStartupModalOpen, isMenuOpen, favoritesMenuOpen, topMaterialMenuOpen, topModuleMenuOpen, isCapturingFavoriteKey, favorites, isAiPanelOpen]);
+    }, [authStatus.state, isShortcutModalOpen, capturingKey, isStartupModalOpen, isMenuOpen, favoritesMenuOpen, topMaterialMenuOpen, topModuleMenuOpen, isCapturingFavoriteKey, favorites, isAiPanelOpen, shortcutMap.NEW_RECORD, shortcutMap.SAVE_RECORD, shortcutMap.CLOSE_MODAL]);
 
     const openShortcutModal = () => {
         setShortcutError('');

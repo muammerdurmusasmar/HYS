@@ -12,6 +12,7 @@ import ColumnGroupingBar from '../components/ColumnGroupingBar';
 import GroupedTableRows from '../components/GroupedTableRows';
 import useTableGrouping from '../hooks/useTableGrouping';
 import ActionButton from '../components/ActionButton';
+import ActiveCancelActions from '../components/ActiveCancelActions';
 import PageFilterView, { PageFilterGroup } from '../components/PageFilterView';
 import PageViewTabs from '../components/PageViewTabs';
 import ExistingDataSelect from '../components/ExistingDataSelect';
@@ -1083,6 +1084,11 @@ function ItemMovementsPage({ shortcutMap, isShortcutModalOpen, initialEditMoveme
                         )}
 
                         <form ref={formRef} onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                            <ActiveCancelActions
+                                submitAction={<ActionButton action="save" type="submit">{editingId !== null || editingDocNo ? 'Kaydet' : 'Ekle'} ({shortcutMap.SAVE_RECORD})</ActionButton>}
+                                onCancel={() => setIsModalOpen(false)}
+                                cancelLabel={`Vazgeç (${shortcutMap.CLOSE_MODAL})`}
+                            />
                             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                                 <div>
                                     <label style={{ display: 'block', fontSize: '13px', fontWeight: '600', marginBottom: '4px', textAlign: 'left' }}>İşlem Türü *</label>
@@ -1212,14 +1218,6 @@ function ItemMovementsPage({ shortcutMap, isShortcutModalOpen, initialEditMoveme
                                 <input type="text" placeholder="Örn: Tedarikçi alımı / Şantiye çıkışı" value={formData.description} onChange={(e) => setFormData({ ...formData, description: e.target.value })} style={inputStyle} />
                             </div>
 
-                            <div style={{ order: 2, display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '12px', borderTop: '1px solid #e2e8f0', paddingTop: '14px' }}>
-                                <ActionButton action="cancel" variant="secondary" onClick={() => setIsModalOpen(false)}>
-                                    Vazgeç ({shortcutMap.CLOSE_MODAL})
-                                </ActionButton>
-                                <ActionButton action="save" type="submit">
-                                    {editingId !== null || editingDocNo ? 'Kaydet' : 'Ekle'} ({shortcutMap.SAVE_RECORD})
-                                </ActionButton>
-                            </div>
                         </form>
                     </div>
                 </div>

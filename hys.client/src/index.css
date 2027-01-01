@@ -87,6 +87,30 @@
     cursor: not-allowed;
 }
 
+.hys-editor-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin: 14px 0;
+}
+
+.hys-editor-action-buttons {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.hys-editor-action-buttons > button {
+    width: 148px !important;
+    min-width: 148px !important;
+    height: 40px !important;
+    min-height: 40px !important;
+    justify-content: center;
+    padding: 8px 12px !important;
+}
+
 .hys-favorites-button {
     display: grid;
     place-items: center;

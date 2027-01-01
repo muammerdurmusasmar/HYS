@@ -99,7 +99,7 @@ const DEFAULT_WIDTHS = Object.fromEntries(KEYS.map((key) => [key, key === 'image
 const INPUT_STYLE = { width: '100%', boxSizing: 'border-box', padding: '8px', border: '1px solid #cbd5e1', borderRadius: '6px', background: '#fff', color: '#1e293b' };
 const BUTTON_STYLE = { padding: '8px 12px', border: '1px solid #cbd5e1', borderRadius: '6px', background: '#fff', color: '#334155', fontWeight: 600, cursor: 'pointer' };
 
-function FixedAssetsPage({ shortcutMap = { NEW_RECORD: 'Ctrl+N', EDIT_RECORD: 'Ctrl+D' } }) {
+function FixedAssetsPage({ shortcutMap = { NEW_RECORD: 'Ctrl+A', EDIT_RECORD: 'Ctrl+D' } }) {
     const [assets, setAssets] = useState([]);
     const [currents, setCurrents] = useState([]);
     const [definitions, setDefinitions] = useState([]);

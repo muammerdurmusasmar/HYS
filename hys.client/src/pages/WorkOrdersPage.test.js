@@ -8,6 +8,20 @@ test('work-order details expose materials, services, and personnel', () => {
     assert.match(source, /Hizmetler/);
     assert.match(source, /Personel/);
     assert.match(source, /services/);
+    assert.match(source, /role="tablist" aria-label="İş emri düzenleme sekmeleri"/);
+    assert.match(source, /\['main', 'Ana Veriler'\][\s\S]*\['materials', 'Malzemeler'\][\s\S]*\['services', 'Hizmetler'\][\s\S]*\['personnel', 'Personel'\]/);
+    assert.match(source, /orderMaterials\.map\(\(line\) => editingMaterialId === line\.id \?/);
+    assert.match(source, /orderServices\.map\(\(line\) => editingServiceId === line\.id \?/);
+    assert.match(source, /orderPersonnel\.map\(\(line\) => editingPersonnelId === line\.id \?/);
+    assert.match(source, /setAddingMaterialLine\(true\)/);
+    assert.match(source, /setAddingServiceLine\(true\)/);
+    assert.match(source, /setAddingPersonnelLine\(true\)/);
+    assert.match(source, /addingMaterialLine && \(\s*<tr key="new-material"/);
+    assert.match(source, /addingServiceLine && \(\s*<tr key="new-service"/);
+    assert.match(source, /addingPersonnelLine && \(\s*<tr key="new-personnel"/);
+    assert.doesNotMatch(source, /form onSubmit=\{saveMaterialLine\} style=\{\{/);
+    assert.doesNotMatch(source, /form onSubmit=\{saveServiceLine\} style=\{\{/);
+    assert.doesNotMatch(source, /form onSubmit=\{savePersonnelLine\} style=\{\{/);
 });
 
 test('work-order editor puts main data before materials, services, and personnel tabs', () => {

@@ -84,7 +84,7 @@ async function errorMessage(response, fallback) {
     }
 }
 
-function CurrentsPage({ shortcutMap = { NEW_RECORD: 'Ctrl+N', EDIT_RECORD: 'Ctrl+D' } }) {
+function CurrentsPage({ shortcutMap = { NEW_RECORD: 'Ctrl+A', EDIT_RECORD: 'Ctrl+D' } }) {
     const [currents, setCurrents] = useState([]);
     const [definitions, setDefinitions] = useState([]);
     const [financeDefinitions, setFinanceDefinitions] = useState([]);

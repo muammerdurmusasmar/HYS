@@ -22,7 +22,7 @@ test('material movement list uses a page filter view with movement and balance f
     assert.match(page, /getExistingDataOptions\(INVENTORY_OPERATION_TYPE_OPTIONS/);
     assert.match(page, /Hareket Türü/);
     assert.match(page, /Malzeme Hareket Detayı/);
-    assert.match(page, /Vazgeç \(\{shortcutMap\.CLOSE_MODAL\}\)/);
+    assert.match(page, /cancelLabel=\{`Vazgeç \(\$\{shortcutMap\.CLOSE_MODAL\}\)`\}/);
     assert.match(page, /pageSize: 50/);
     assert.match(page, /PageFilterView title=\{viewMode === 'movements' \? 'Stok Hareketleri' : 'Canlı Stok Bakiyesi'\}/);
     assert.match(page, /onClear=\{clearFilters\}/);

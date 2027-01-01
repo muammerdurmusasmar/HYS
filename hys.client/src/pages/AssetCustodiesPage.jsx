@@ -10,7 +10,7 @@ import useTablePreferences from '../hooks/useTablePreferences';
 import useTableGrouping from '../hooks/useTableGrouping';
 import { hasPermission } from '../auth/permissionAccess';
 import { paginateRows, sortRows, toggleSort } from '../utils/tableUtils';
-import ActionButton from '../components/ActionButton';
+import ActiveCancelActions from '../components/ActiveCancelActions';
 import PageFilterView from '../components/PageFilterView';
 import PageViewTabs from '../components/PageViewTabs';
 import ExistingDataSelect from '../components/ExistingDataSelect';
@@ -324,28 +324,41 @@ function AssetCustodiesPage() {
             {assignOpen && <div className="hys-full-page-editor" role="presentation">
                 <form onSubmit={submitAssignment} style={{ width: 'min(560px, 96vw)', padding: '22px', borderRadius: '10px', background: '#fff', boxShadow: '0 12px 40px #0003' }}>
                     <h2 style={{ margin: '0 0 16px', fontSize: '19px' }}>Demirbaş Zimmetle</h2>
+                    <ActiveCancelActions
+                        submitAction={<button type="submit" disabled={saving} style={{ ...BUTTON_STYLE, border: 0, background: '#2563eb', color: '#fff' }}>{saving ? 'Kaydediliyor…' : 'Zimmetle'}</button>}
+                        onCancel={() => setAssignOpen(false)}
+                        disabled={saving}
+                    />
                     <label style={{ display: 'block', marginBottom: '12px', fontSize: '13px', fontWeight: 600 }}>Demirbaş<select required value={assignment.assetId} onChange={(event) => setAssignment((current) => ({ ...current, assetId: event.target.value }))} style={{ ...INPUT_STYLE, marginTop: '5px' }}><option value="">Demirbaş seçin</option>{availableAssets.map((asset) => <option key={asset.id} value={asset.id}>{asset.code} · {asset.name}</option>)}</select></label>
                             <label style={{ display: 'block', marginBottom: '12px', fontSize: '13px', fontWeight: 600 }}>Teslim alan personel<select required value={assignment.personnelId} onChange={(event) => setAssignment((current) => ({ ...current, personnelId: event.target.value }))} style={{ ...INPUT_STYLE, marginTop: '5px' }}><option value="">Personel seçin</option>{personnel.map((person) => <option key={person.id} value={person.id}>{person.name}{person.department ? ` · ${person.department}` : ''}</option>)}</select></label>
                     <label style={{ display: 'block', marginBottom: '16px', fontSize: '13px', fontWeight: 600 }}>Zimmet notu<textarea maxLength={2000} rows={3} value={assignment.assignmentNote} onChange={(event) => setAssignment((current) => ({ ...current, assignmentNote: event.target.value }))} style={{ ...INPUT_STYLE, marginTop: '5px', resize: 'vertical' }} /></label>
                     {error && <div role="alert" style={{ marginBottom: '12px', color: '#b91c1c', fontSize: '13px' }}>{error}</div>}
-                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', borderTop: '1px solid #e2e8f0', paddingTop: '14px' }}><ActionButton action="cancel" variant="secondary" onClick={() => setAssignOpen(false)}>İptal</ActionButton><button type="submit" disabled={saving} style={{ ...BUTTON_STYLE, border: 0, background: '#2563eb', color: '#fff' }}>{saving ? 'Kaydediliyor…' : 'Zimmetle'}</button></div>
                 </form>
             </div>}
 
                     {transferOpen && selectedRecord && <div className="hys-full-page-editor" role="presentation">
                         <form onSubmit={submitTransfer} style={{ width: 'min(560px, 96vw)', padding: '22px', borderRadius: '10px', background: '#fff', boxShadow: '0 12px 40px #0003' }}>
                             <h2 style={{ margin: '0 0 10px', fontSize: '19px' }}>Zimmeti Başka Personele Devret</h2>
+                            <ActiveCancelActions
+                                submitAction={<button type="submit" disabled={saving} style={{ ...BUTTON_STYLE, border: 0, background: '#7c3aed', color: '#fff' }}>{saving ? 'Kaydediliyor…' : 'Devret'}</button>}
+                                onCancel={() => setTransferOpen(false)}
+                                disabled={saving}
+                            />
                             <p style={{ color: '#475569', fontSize: '13px' }}>{selectedRecord.assetCode} · {selectedRecord.assetName} / Mevcut kişi: {selectedRecord.recipientName}</p>
                             <label style={{ display: 'block', marginBottom: '12px', fontSize: '13px', fontWeight: 600 }}>Teslim alan personel<select required value={transfer.personnelId} onChange={(event) => setTransfer((current) => ({ ...current, personnelId: event.target.value }))} style={{ ...INPUT_STYLE, marginTop: '5px' }}><option value="">Personel seçin</option>{transferPersonnel.map((person) => <option key={person.id} value={person.id}>{person.name}{person.department ? ` · ${person.department}` : ''}</option>)}</select></label>
                             <label style={{ display: 'block', marginBottom: '16px', fontSize: '13px', fontWeight: 600 }}>Devir notu<textarea maxLength={2000} rows={3} value={transfer.assignmentNote} onChange={(event) => setTransfer((current) => ({ ...current, assignmentNote: event.target.value }))} style={{ ...INPUT_STYLE, marginTop: '5px', resize: 'vertical' }} /></label>
                             {error && <div role="alert" style={{ marginBottom: '12px', color: '#b91c1c', fontSize: '13px' }}>{error}</div>}
-                            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', borderTop: '1px solid #e2e8f0', paddingTop: '14px' }}><ActionButton action="cancel" variant="secondary" onClick={() => setTransferOpen(false)}>İptal</ActionButton><button type="submit" disabled={saving} style={{ ...BUTTON_STYLE, border: 0, background: '#7c3aed', color: '#fff' }}>{saving ? 'Kaydediliyor…' : 'Devret'}</button></div>
                         </form>
                     </div>}
 
             {returnOpen && selectedRecord && <div className="hys-full-page-editor" role="presentation">
                 <form onSubmit={submitReturn} style={{ width: 'min(500px, 96vw)', padding: '22px', borderRadius: '10px', background: '#fff', boxShadow: '0 12px 40px #0003' }}>
                     <h2 style={{ margin: '0 0 10px', fontSize: '19px' }}>Demirbaş İadesi</h2>
+                    <ActiveCancelActions
+                        submitAction={<button type="submit" disabled={saving} style={{ ...BUTTON_STYLE, border: 0, background: '#0f766e', color: '#fff' }}>{saving ? 'Kaydediliyor…' : 'İadeyi Kaydet'}</button>}
+                        onCancel={() => setReturnOpen(false)}
+                        disabled={saving}
+                    />
                     <p style={{ color: '#475569', fontSize: '13px' }}>{selectedRecord.assetCode} · {selectedRecord.assetName} / {selectedRecord.recipientName}</p>
                             <label style={{ display: 'block', marginBottom: '12px', fontSize: '13px', fontWeight: 600 }}>İade hedefi<select required value={returnDestination.destinationType} onChange={(event) => setReturnDestination({ destinationType: event.target.value, warehouseId: '', department: '' })} style={{ ...INPUT_STYLE, marginTop: '5px' }}><option value="warehouse">Depo</option><option value="department">Departman</option></select></label>
                             {returnDestination.destinationType === 'warehouse' ? (
@@ -355,7 +368,6 @@ function AssetCustodiesPage() {
                             )}
                     <label style={{ display: 'block', marginBottom: '16px', fontSize: '13px', fontWeight: 600 }}>İade notu<textarea maxLength={2000} rows={3} value={returnNote} onChange={(event) => setReturnNote(event.target.value)} style={{ ...INPUT_STYLE, marginTop: '5px', resize: 'vertical' }} /></label>
                     {error && <div role="alert" style={{ marginBottom: '12px', color: '#b91c1c', fontSize: '13px' }}>{error}</div>}
-                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', borderTop: '1px solid #e2e8f0', paddingTop: '14px' }}><ActionButton action="cancel" variant="secondary" onClick={() => setReturnOpen(false)}>İptal</ActionButton><button type="submit" disabled={saving} style={{ ...BUTTON_STYLE, border: 0, background: '#0f766e', color: '#fff' }}>{saving ? 'Kaydediliyor…' : 'İadeyi Kaydet'}</button></div>
                 </form>
             </div>}
         </div>

@@ -202,9 +202,14 @@ test('column visibility menu allows hiding the final visible column', async () =
 
 test('edit forms place submit, cancel, and active controls in a shared top row', async () => {
     const actions = await readFile(new URL('./ActiveCancelActions.jsx', import.meta.url), 'utf8');
-    assert.match(actions, /\{submitAction\}[\s\S]*ActionButton action="cancel"[\s\S]*<label[\s\S]*<input type="checkbox"/);
+    const styles = await readFile(new URL('../index.css', import.meta.url), 'utf8');
+    assert.match(actions, /className="hys-editor-actions"/);
+    assert.match(actions, /className="hys-editor-action-buttons"/);
+    assert.match(actions, /\{submitAction\}[\s\S]*ActionButton action="cancel"[\s\S]*checked !== undefined && onChange/);
+    assert.match(styles, /\.hys-editor-action-buttons > button\s*\{[^}]*width: 148px !important;[^}]*height: 40px !important;/s);
 
     const pages = [
+        'AssetCustodiesPage.jsx',
         'CurrentDefinitionsPage.jsx',
         'CurrentsPage.jsx',
         'ExternalConnectionsPage.jsx',
@@ -221,10 +226,14 @@ test('edit forms place submit, cancel, and active controls in a shared top row',
         'MaterialSubgroupsPage.jsx',
         'MaterialTypesPage.jsx',
         'ItemsPage.jsx',
+        'ItemMovementsPage.jsx',
         'PersonnelPage.jsx',
+        'ProgressBillingsPage.jsx',
         'SalesContractsPage.jsx',
         'WarehousesPage.jsx',
+        'WarehouseTransfersPage.jsx',
         'WorkOrderDefinitionsPage.jsx',
+        'WorkOrdersPage.jsx',
     ];
 
     for (const name of pages) {
@@ -236,6 +245,17 @@ test('edit forms place submit, cancel, and active controls in a shared top row',
     const items = await readFile(new URL('../pages/ItemsPage.jsx', import.meta.url), 'utf8');
     assert.ok(items.indexOf('submitAction={<button') < items.indexOf('Malzeme Kodu *'));
     assert.match(items, /submitAction=\{<button[^>]*>[\s\S]*?Tamam \(/);
+});
+
+test('default save and cancel shortcuts target every shared editor form', async () => {
+    const app = await readFile(new URL('../App.jsx', import.meta.url), 'utf8');
+
+    assert.match(app, /SAVE_RECORD: 'Ctrl\+S'/);
+    assert.match(app, /CLOSE_MODAL: 'Escape'/);
+    assert.match(app, /pressedCombo === closeCombo/);
+    assert.match(app, /shortcutMap\.CLOSE_MODAL \|\| 'Escape'/);
+    assert.match(app, /form\.querySelector\('\.hys-editor-actions'\)/);
+    assert.match(app, /shortcutMap\.CLOSE_MODAL\]\)/);
 });
 
 test('main-list icon sizes are configurable per page in centimeters', async () => {

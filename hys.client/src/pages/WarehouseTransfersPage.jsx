@@ -7,6 +7,7 @@ import ListToolbarCount from '../components/ListToolbarCount';
 import useTablePreferences from '../hooks/useTablePreferences';
 import { hasPermission } from '../auth/permissionAccess';
 import ActionButton from '../components/ActionButton';
+import ActiveCancelActions from '../components/ActiveCancelActions';
 import PageFilterView from '../components/PageFilterView';
 import PageViewTabs from '../components/PageViewTabs';
 import ExistingDataSelect from '../components/ExistingDataSelect';
@@ -668,6 +669,11 @@ function WarehouseTransfersPage({ shortcutMap, isShortcutModalOpen, initialEditD
                         )}
 
                         <form ref={formRef} onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                            <ActiveCancelActions
+                                submitAction={<button type="submit" style={{ padding: '9px 22px', backgroundColor: '#2563eb', color: '#ffffff', border: 'none', borderRadius: '6px', fontWeight: '600', cursor: 'pointer' }}>Tamam ({shortcutMap.SAVE_RECORD})</button>}
+                                onCancel={() => { setIsModalOpen(false); setIsItemPickerOpen(false); }}
+                                cancelLabel={`İptal (${shortcutMap.CLOSE_MODAL})`}
+                            />
                             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                                 <div>
                                     <label style={{ display: 'block', fontSize: '13px', fontWeight: '600', marginBottom: '4px', textAlign: 'left' }}>Transfer Tarihi *</label>
@@ -739,14 +745,6 @@ function WarehouseTransfersPage({ shortcutMap, isShortcutModalOpen, initialEditD
                                 <input type="text" placeholder="Örn: Şantiye sevkiyatı" value={formData.description} onChange={(e) => setFormData({ ...formData, description: e.target.value })} style={inputStyle} />
                             </div>
 
-                            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '12px', borderTop: '1px solid #e2e8f0', paddingTop: '14px' }}>
-                                <ActionButton action="cancel" variant="secondary" onClick={() => { setIsModalOpen(false); setIsItemPickerOpen(false); }}>
-                                    İptal ({shortcutMap.CLOSE_MODAL})
-                                </ActionButton>
-                                <button type="submit" style={{ padding: '9px 22px', backgroundColor: '#2563eb', color: '#ffffff', border: 'none', borderRadius: '6px', fontWeight: '600', cursor: 'pointer' }}>
-                                    Tamam ({shortcutMap.SAVE_RECORD})
-                                </button>
-                            </div>
                         </form>
                     </div>
                 </div>

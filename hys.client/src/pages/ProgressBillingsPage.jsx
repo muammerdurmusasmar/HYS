@@ -11,6 +11,7 @@ import { hasPermission } from '../auth/permissionAccess';
 import useTableGrouping from '../hooks/useTableGrouping';
 import { paginateRows, sortRows, toggleSort } from '../utils/tableUtils';
 import ActionButton from '../components/ActionButton';
+import ActiveCancelActions from '../components/ActiveCancelActions';
 import PageFilterView from '../components/PageFilterView';
 import PageViewTabs from '../components/PageViewTabs';
 import ExistingDataSelect from '../components/ExistingDataSelect';
@@ -243,6 +244,11 @@ function ProgressBillingsPage() {
             {modalOpen && <div className="hys-full-page-editor" role="presentation">
                 <form onSubmit={saveDocument} style={{ width: 'min(900px, 96vw)', maxHeight: '94vh', overflowY: 'auto', padding: '22px', borderRadius: '10px', background: '#fff', boxShadow: '0 12px 40px #0003' }}>
                     <h2 style={{ margin: '0 0 16px', fontSize: '19px' }}>{editingId ? 'Hakediş Taslağını Düzenle' : 'Yeni Hakediş Taslağı'}</h2>
+                    <ActiveCancelActions
+                        submitAction={<button type="submit" disabled={saving || !selectedContract || form.lines.some((line) => !line.unitPriceId)} style={{ ...BUTTON, border: 0, background: '#2563eb', color: '#fff' }}>{saving ? 'Kaydediliyor…' : 'Taslak Kaydet'}</button>}
+                        onCancel={() => setModalOpen(false)}
+                        disabled={saving}
+                    />
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '10px' }}>
                         <label style={{ fontSize: '13px', fontWeight: 600 }}>Hakediş No<input required maxLength={40} value={form.documentNo} onChange={(event) => setForm((current) => ({ ...current, documentNo: event.target.value }))} style={{ ...INPUT, marginTop: '5px' }} /></label>
                         <label style={{ fontSize: '13px', fontWeight: 600 }}>Sözleşme<select required value={form.contractId} onChange={(event) => changeContract(event.target.value)} style={{ ...INPUT, marginTop: '5px' }}><option value="">Sözleşme seçin</option>{contracts.filter((contract) => contract.isActive).map((contract) => <option key={contract.id} value={contract.id}>{contract.number} · {contract.name}</option>)}</select></label>
@@ -255,7 +261,6 @@ function ProgressBillingsPage() {
                     <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '12px', fontSize: '15px', fontWeight: 700 }}><span>Genel Toplam</span><span>{amountLabel(formTotal, selectedContract?.currencyCode)}</span></div>
                     <label style={{ display: 'block', marginTop: '12px', fontSize: '13px', fontWeight: 600 }}>Not<textarea maxLength={2000} rows={2} value={form.note} onChange={(event) => setForm((current) => ({ ...current, note: event.target.value }))} style={{ ...INPUT, marginTop: '5px', resize: 'vertical' }} /></label>
                     {error && <div role="alert" style={{ marginTop: '10px', color: '#b91c1c', fontSize: '13px' }}>{error}</div>}
-                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', borderTop: '1px solid #e2e8f0', paddingTop: '14px', marginTop: '16px' }}><ActionButton action="cancel" variant="secondary" onClick={() => setModalOpen(false)}>İptal</ActionButton><button type="submit" disabled={saving || !selectedContract || form.lines.some((line) => !line.unitPriceId)} style={{ ...BUTTON, border: 0, background: '#2563eb', color: '#fff' }}>{saving ? 'Kaydediliyor…' : 'Taslak Kaydet'}</button></div>
                 </form>
             </div>}
         </div>
