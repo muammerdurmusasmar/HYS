@@ -238,6 +238,8 @@ test('main-list icon sizes are configurable per page in centimeters', async () =
     const icon = await readFile(new URL('./DefaultAttachmentIcon.jsx', import.meta.url), 'utf8');
     const pageIconSizes = await import('../data/pageIconSizes.js');
     const settings = await readFile(new URL('../pages/AppearanceSettingsPage.jsx', import.meta.url), 'utf8');
+    const app = await readFile(new URL('../App.jsx', import.meta.url), 'utf8');
+    const guide = JSON.parse(await readFile(new URL('../data/userGuide.json', import.meta.url), 'utf8'));
 
     for (const pageId of ['currents', 'items', 'fixed-assets', 'personnel', 'warehouses']) {
         assert.match(sizes, new RegExp(`['"]?${pageId}['"]?: \\{ widthCm: 1, heightCm: 1 \\}`));
@@ -248,5 +250,15 @@ test('main-list icon sizes are configurable per page in centimeters', async () =
     assert.match(settings, /PAGE_ICON_SIZE_PAGES\.map/);
     assert.match(settings, /PAGE_ICON_SIZES_API_URL/);
     assert.match(settings, /İkon boyutlarını kaydet/);
+    assert.match(settings, /readApiJson\(response,/);
+    assert.match(settings, /verificationResponse/);
+    assert.doesNotMatch(app, /pageIconSizesError/);
+    assert.match(app, /catch\s*\{\s*if \(!cancelled\) setPageIconSizes\(DEFAULT_PAGE_ICON_SIZES\);/);
+    assert.ok(guide.find((entry) => entry.id === 'appearance-settings').steps.some((step) => step.includes('ana liste ikonlarının genişlik')));
     assert.equal(pageIconSizes.getPageIconColumnMinWidth({ widthCm: 2 }), 84);
+
+    const desiredSizes = Object.fromEntries(pageIconSizes.PAGE_ICON_SIZE_PAGES.map(({ id }) => [id, { widthCm: 2, heightCm: 2 }]));
+    assert.equal(pageIconSizes.matchesPageIconSizes(desiredSizes, desiredSizes), true);
+    assert.equal(pageIconSizes.matchesPageIconSizes(null, desiredSizes), false);
+    assert.equal(pageIconSizes.matchesPageIconSizes({ ...desiredSizes, items: { widthCm: 2, heightCm: 1 } }, desiredSizes), false);
 });

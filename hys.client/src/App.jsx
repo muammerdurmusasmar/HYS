@@ -92,7 +92,6 @@ function App() {
     const [authStatus, setAuthStatus] = useState({ state: 'checking', user: null });
     const [appearance, setAppearance] = useState(DEFAULT_APPEARANCE);
     const [pageIconSizes, setPageIconSizes] = useState(DEFAULT_PAGE_ICON_SIZES);
-    const [pageIconSizesError, setPageIconSizesError] = useState('');
     const [activePage, setActivePage] = useState(null);
     const [startupPage, setStartupPage] = useState('');
     const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -247,10 +246,9 @@ function App() {
                 const sizes = await response.json();
                 if (!cancelled) {
                     setPageIconSizes({ ...DEFAULT_PAGE_ICON_SIZES, ...sizes });
-                    setPageIconSizesError('');
                 }
-            } catch (loadError) {
-                if (!cancelled) setPageIconSizesError(loadError.message || 'Ana liste ikon boyutları alınamadı.');
+            } catch {
+                if (!cancelled) setPageIconSizes(DEFAULT_PAGE_ICON_SIZES);
             }
         };
         loadPageIconSizes();
@@ -1285,7 +1283,6 @@ function App() {
 
             {/* Aktif Sayfa İçeriği */}
             <main className={isAiPanelOpen ? 'hys-page-shell' : undefined}>
-                {pageIconSizesError && <div role="alert" style={{ margin: '12px 24px', padding: 10, borderRadius: 7, background: '#fef2f2', color: '#b91c1c', fontSize: 13 }}>{pageIconSizesError} Varsayılan 1×1 cm ikon boyutu kullanılacak.</div>}
                 {activePage === null && (
                     <div style={{ padding: '64px 32px', textAlign: 'center', color: '#64748b' }}>
                         HYS ERP yükleniyor...
@@ -1443,7 +1440,7 @@ function App() {
                     value={appearance}
                     onChange={setAppearance}
                     pageIconSizes={pageIconSizes}
-                    onPageIconSizesChange={(sizes) => { setPageIconSizes(sizes); setPageIconSizesError(''); }}
+                    onPageIconSizesChange={setPageIconSizes}
                     canManagePageIconSizes={hasPermission('settings.update')}
                 /></ScreenFrame>}
                 {activePage === 'audit-logs' && <ScreenFrame><AuditLogsPage /></ScreenFrame>}

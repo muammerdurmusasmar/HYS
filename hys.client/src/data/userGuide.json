@@ -633,12 +633,13 @@
     "category": "Sistem",
     "title": "Görünüm ve Kişiselleştirme",
     "screenId": "appearance-settings",
-    "keywords": ["tema", "renk şeması", "karanlık mod", "yoğunluk", "arayüz"],
-    "summary": "Renk şeması, tema ve tablo yoğunluğu kullanıcı hesabına kaydedilir.",
+    "keywords": ["tema", "renk şeması", "karanlık mod", "yoğunluk", "arayüz", "ikon boyutu", "ikon ölçüsü"],
+    "summary": "Renk, tema, tablo yoğunluğu ve ana liste ikon ölçülerini ayarlayın.",
     "steps": [
       "Renk şemasından hazır renk paletlerinden birini seçin veya özel vurgu rengini belirleyin.",
       "Aydınlık, karanlık veya Windows temasını izleyen görünümü seçin.",
-      "Rahat aralık veya kompakt tablo yoğunluğunu seçip kaydedin. Tercihler kullanıcıya özeldir ve yeniden girişte yüklenir."
+      "Rahat aralık veya kompakt tablo yoğunluğunu seçip kaydedin. Bu tercihler kullanıcıya özeldir ve yeniden girişte yüklenir.",
+      "Sayfa bazında ana liste ikonlarının genişlik ve yüksekliğini santimetre olarak ayarlayın. Varsayılan ölçü her sayfada 1×1 cm'dir; ikon ölçülerini değiştirmek için sistem ayarlarını güncelleme yetkisi gerekir."
     ]
   },
   {

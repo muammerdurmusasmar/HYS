@@ -18,3 +18,11 @@ export function getPageIconColumnMinWidth(size) {
     const widthCm = Number.isFinite(size?.widthCm) ? size.widthCm : 1;
     return Math.ceil(widthCm * 37.795 + 8);
 }
+
+export function matchesPageIconSizes(actual, expected) {
+    if (!actual || typeof actual !== 'object' || Array.isArray(actual) || !expected) return false;
+    return PAGE_ICON_SIZE_PAGES.every(({ id }) =>
+        Number(actual[id]?.widthCm) === Number(expected[id]?.widthCm) &&
+        Number(actual[id]?.heightCm) === Number(expected[id]?.heightCm)
+    );
+}

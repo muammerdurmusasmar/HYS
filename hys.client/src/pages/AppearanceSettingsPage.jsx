@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { apiFetch } from '../apiClient';
-import { DEFAULT_PAGE_ICON_SIZES, PAGE_ICON_SIZE_PAGES } from '../data/pageIconSizes';
+import { apiFetch, getApiErrorMessage, readApiJson } from '../apiClient';
+import { DEFAULT_PAGE_ICON_SIZES, matchesPageIconSizes, PAGE_ICON_SIZE_PAGES } from '../data/pageIconSizes';
 
 const API_URL = 'https://localhost:7027/api/userpreferences/appearance';
 const PAGE_ICON_SIZES_API_URL = 'https://localhost:7027/api/userpreferences/page-icon-sizes';
@@ -71,8 +71,20 @@ export default function AppearanceSettingsPage({ value, onChange, pageIconSizes 
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(sizes),
             });
-            const result = await response.json();
-            if (!response.ok) throw new Error(result.message || 'Ana liste ikon boyutları kaydedilemedi.');
+            let result = await readApiJson(response, 'Ana liste ikon boyutları kaydedilemedi.');
+            if (!response.ok) {
+                throw new Error(getApiErrorMessage(result, 'Ana liste ikon boyutları kaydedilemedi.', response.status));
+            }
+            if (!matchesPageIconSizes(result, sizes)) {
+                const verificationResponse = await apiFetch(PAGE_ICON_SIZES_API_URL, { cache: 'no-store' });
+                result = await readApiJson(verificationResponse, 'Kaydedilen ikon boyutları doğrulanamadı.');
+                if (!verificationResponse.ok) {
+                    throw new Error(getApiErrorMessage(result, 'Kaydedilen ikon boyutları doğrulanamadı.', verificationResponse.status));
+                }
+                if (!matchesPageIconSizes(result, sizes)) {
+                    throw new Error('Sunucudan kaydedilen ikon boyutları doğrulanamadı. Sayfayı yenileyip tekrar deneyin.');
+                }
+            }
             setIconSizeDraft(result);
             onPageIconSizesChange(result);
             setIconSizeNotice('Ana liste ikon boyutları tüm kullanıcılar için kaydedildi.');
