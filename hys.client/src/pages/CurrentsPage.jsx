@@ -15,11 +15,13 @@ import ActionButton from '../components/ActionButton';
 import PageFilterView from '../components/PageFilterView';
 import PageViewTabs from '../components/PageViewTabs';
 import EntityAttachments from '../components/EntityAttachments';
+import DefaultAttachmentIcon from '../components/DefaultAttachmentIcon';
 
 const API_URL = 'https://localhost:7027/api/currents';
 const DEFINITIONS_URL = 'https://localhost:7027/api/current-definitions';
 const fields = [
     { key: 'id', label: 'ID', value: (row) => row.id },
+    { key: 'image', label: 'Görsel', value: (row) => row.defaultImageDataUrl ? 'Var' : 'Yok' },
     { key: 'code', label: 'KODU', value: (row) => row.code },
     { key: 'name', label: 'TANIMI', value: (row) => row.name },
     { key: 'typeName', label: 'Cari Tip', value: (row) => row.type?.name || '-' },
@@ -45,7 +47,7 @@ const fields = [
 ];
 const FIELD_KEYS = fields.map((field) => field.key);
 const DEFAULT_WIDTHS = {
-    id: 80, code: 130, name: 200, typeName: 130, phone1: 130, phone2: 130,
+    id: 80, image: 54, code: 130, name: 200, typeName: 130, phone1: 130, phone2: 130,
     faxNumber: 110, email: 180, district: 120, city: 120, countryId: 90, country: 120,
     paymentMethodId: 150, paymentMethodName: 150, paymentTermId: 150, paymentTermName: 150,
     responsibleName: 140, taxNumber: 130, taxOffice: 150, address: 220, categoryName: 140,
@@ -303,7 +305,9 @@ function CurrentsPage({ shortcutMap = { NEW_RECORD: 'Ctrl+N', EDIT_RECORD: 'Ctrl
                                     colSpan={visibleFields.length}
                                     renderRow={(current) => (
                                         <tr key={current.id} onClick={() => setSelectedId(current.id)} onDoubleClick={() => openEdit(current)} style={{ borderBottom: '1px solid #e2e8f0', background: selectedId === current.id ? '#dbeafe' : '#fff', cursor: 'pointer' }}>
-                                            {visibleFields.map((field) => <td key={field.key} style={{ padding: '10px' }}>{field.key === 'isActive'
+                                            {visibleFields.map((field) => <td key={field.key} style={{ padding: field.key === 'image' ? '4px' : '10px', textAlign: field.key === 'image' ? 'center' : undefined }}>{field.key === 'image'
+                                                ? <DefaultAttachmentIcon src={current.defaultImageDataUrl} alt={`${current.code} görseli`} />
+                                                : field.key === 'isActive'
                                                 ? <span style={{ padding: '2px 8px', borderRadius: '999px', background: current.isActive ? '#dcfce7' : '#fee2e2', color: current.isActive ? '#166534' : '#991b1b', fontSize: '12px' }}>{field.value(current)}</span>
                                                 : field.value(current)}</td>)}
                                         </tr>

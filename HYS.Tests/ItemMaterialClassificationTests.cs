@@ -52,6 +52,8 @@ public sealed class ItemMaterialClassificationTests
             SpecialCode8 = "SC-8",
             SpecialCode9 = "SC-9",
             SpecialCode10 = "SC-10",
+            SpecialCode11 = "SC-11",
+            SpecialCode12 = "SC-12",
         };
 
         var result = await new ItemsController(db).CreateItem(item);
@@ -74,6 +76,8 @@ public sealed class ItemMaterialClassificationTests
         Assert.AreEqual("SC-8", saved.SpecialCode8);
         Assert.AreEqual("SC-9", saved.SpecialCode9);
         Assert.AreEqual("SC-10", saved.SpecialCode10);
+        Assert.AreEqual("SC-11", saved.SpecialCode11);
+        Assert.AreEqual("SC-12", saved.SpecialCode12);
     }
 
     [TestMethod]
@@ -111,6 +115,8 @@ public sealed class ItemMaterialClassificationTests
             ManufacturerCode = "MFR-UPDATED",
             SpecialCode1 = "UPDATED-1",
             SpecialCode10 = "UPDATED-10",
+            SpecialCode11 = "UPDATED-11",
+            SpecialCode12 = "UPDATED-12",
         };
 
         var result = await controller.UpdateItem(saved.Id, updated);
@@ -121,6 +127,8 @@ public sealed class ItemMaterialClassificationTests
         Assert.AreEqual(7, persisted.MaterialCategoryId);
         Assert.AreEqual("UPDATED-1", persisted.SpecialCode1);
         Assert.AreEqual("UPDATED-10", persisted.SpecialCode10);
+        Assert.AreEqual("UPDATED-11", persisted.SpecialCode11);
+        Assert.AreEqual("UPDATED-12", persisted.SpecialCode12);
     }
 
     private static AppDbContext CreateContext(SqliteConnection connection) =>
@@ -159,6 +167,8 @@ public sealed class ItemMaterialClassificationTests
                 SpecialCode8 TEXT NULL,
                 SpecialCode9 TEXT NULL,
                 SpecialCode10 TEXT NULL,
+                SpecialCode11 TEXT NULL,
+                SpecialCode12 TEXT NULL,
                 MinimumStockLevel NUMERIC NOT NULL,
                 IsActive INTEGER NOT NULL,
                 IsDefault INTEGER NOT NULL,

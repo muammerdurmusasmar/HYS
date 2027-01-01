@@ -1,5 +1,6 @@
 using HYS.Data;
 using HYS.Models;
+using HYS.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using System.ComponentModel.DataAnnotations;
@@ -16,7 +17,15 @@ public sealed class CurrentsController(AppDbContext db) : ControllerBase
         var currents = await QueryCurrents()
             .OrderBy(current => current.Code)
             .ToListAsync(cancellationToken);
-        return Ok(currents.Select(ToDto));
+        var defaultImages = await EntityAttachmentIcons.GetDefaultImagesAsync(
+            db,
+            "currents",
+            currents.Select(current => current.Id).ToArray(),
+            cancellationToken);
+        return Ok(currents.Select(current => ToDto(current) with
+        {
+            DefaultImageDataUrl = defaultImages.GetValueOrDefault(current.Id),
+        }));
     }
 
     [HttpGet("lookups")]
@@ -262,4 +271,5 @@ public sealed record CurrentAccountDto(
     string? ResponsibleName,
     string? Section,
     bool IsActive,
-    DateTime CreatedAtUtc);
+    DateTime CreatedAtUtc,
+    string? DefaultImageDataUrl = null);

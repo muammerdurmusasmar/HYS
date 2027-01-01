@@ -1,5 +1,6 @@
 ﻿using HYS.Data;
 using HYS.Models;
+using HYS.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -18,7 +19,7 @@ namespace HYS.Controllers
 
         // 1. Tüm malzemeleri Toplam Stok ve Depo Dağılımı ile listele (GET: api/items)
         [HttpGet]
-        public async Task<ActionResult<IEnumerable<object>>> GetItems()
+        public async Task<ActionResult<IEnumerable<object>>> GetItems(CancellationToken cancellationToken)
         {
             var items = await _context.Items
                 .AsNoTracking()
@@ -28,7 +29,7 @@ namespace HYS.Controllers
                 .Include(item => item.MaterialSpecialCode)
                 .Include(item => item.MaterialCategory)
                 .OrderByDescending(i => i.Id)
-                .ToListAsync();
+                .ToListAsync(cancellationToken);
 
             var stockGroups = await _context.ItemMovements
                 .GroupBy(m => new { m.ItemId, m.WarehouseId })
@@ -39,9 +40,14 @@ namespace HYS.Controllers
                     Stock = (g.Where(x => x.MovementType == ItemMovementType.In).Sum(x => (decimal?)x.Quantity) ?? 0)
                           - (g.Where(x => x.MovementType == ItemMovementType.Out).Sum(x => (decimal?)x.Quantity) ?? 0)
                 })
-                .ToListAsync();
+                .ToListAsync(cancellationToken);
 
-            var warehouses = await _context.Warehouses.ToDictionaryAsync(w => w.Id);
+            var warehouses = await _context.Warehouses.ToDictionaryAsync(w => w.Id, cancellationToken);
+            var defaultImages = await EntityAttachmentIcons.GetDefaultImagesAsync(
+                _context,
+                "items",
+                items.Select(item => item.Id).ToArray(),
+                cancellationToken);
 
             var result = items.Select(item =>
             {
@@ -83,6 +89,8 @@ namespace HYS.Controllers
                     item.SpecialCode8,
                     item.SpecialCode9,
                     item.SpecialCode10,
+                    item.SpecialCode11,
+                    item.SpecialCode12,
                     MaterialScope = item.MaterialScope is null ? "" : $"{item.MaterialScope.Code} - {item.MaterialScope.Name}",
                     MaterialGroup = item.MaterialGroup is null ? "" : $"{item.MaterialGroup.Code} - {item.MaterialGroup.Name}",
                     MaterialSubgroup = item.MaterialSubgroup is null ? "" : $"{item.MaterialSubgroup.Code} - {item.MaterialSubgroup.Name}",
@@ -100,6 +108,7 @@ namespace HYS.Controllers
                     item.IsDefault,
                     item.SourceType,
                     item.ExternalReferenceId,
+                    DefaultImageDataUrl = defaultImages.GetValueOrDefault(item.Id),
                     item.CreatedAt
                 };
             }).ToList();
@@ -240,6 +249,8 @@ namespace HYS.Controllers
             existing.SpecialCode8 = updatedItem.SpecialCode8;
             existing.SpecialCode9 = updatedItem.SpecialCode9;
             existing.SpecialCode10 = updatedItem.SpecialCode10;
+            existing.SpecialCode11 = updatedItem.SpecialCode11;
+            existing.SpecialCode12 = updatedItem.SpecialCode12;
             existing.MaterialScopeId = updatedItem.MaterialScopeId;
             existing.MaterialGroupId = updatedItem.MaterialGroupId;
             existing.MaterialSubgroupId = updatedItem.MaterialSubgroupId;

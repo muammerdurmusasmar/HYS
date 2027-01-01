@@ -1,6 +1,7 @@
 using HYS.Controllers;
 using HYS.Data;
 using HYS.Models;
+using HYS.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.Sqlite;
@@ -13,14 +14,55 @@ namespace HYS.Tests;
 public sealed class EntityAttachmentsControllerTests
 {
     [TestMethod]
+    public async Task DefaultImageLookupReturnsOnlySelectedImages()
+    {
+        await using var connection = await CreateDatabaseAsync();
+        await using var db = CreateContext(connection);
+        db.EntityAttachments.AddRange(
+            new EntityAttachment
+            {
+                OwnerType = "items",
+                OwnerId = 1,
+                FileName = "manual.pdf",
+                ContentType = "application/pdf",
+                Content = [1],
+                IsDefault = true,
+            },
+            new EntityAttachment
+            {
+                OwnerType = "items",
+                OwnerId = 1,
+                FileName = "other.jpg",
+                ContentType = "image/jpeg",
+                Content = [2],
+            },
+            new EntityAttachment
+            {
+                OwnerType = "items",
+                OwnerId = 2,
+                FileName = "default.jpg",
+                ContentType = "image/jpeg",
+                Content = [3, 4],
+                IsDefaultIcon = true,
+            });
+        await db.SaveChangesAsync();
+
+        var images = await EntityAttachmentIcons.GetDefaultImagesAsync(db, "items", [1, 2], CancellationToken.None);
+
+        Assert.AreEqual(1, images.Count);
+        Assert.IsFalse(images.ContainsKey(1));
+        Assert.AreEqual("data:image/jpeg;base64,AwQ=", images[2]);
+    }
+
+    [TestMethod]
     public async Task UploadingAndSelectingDefaultKeepsOnlyOneDefaultAndServesContent()
     {
         await using var connection = await CreateDatabaseAsync();
         await using var db = CreateContext(connection);
         var controller = CreateController(db);
-        var firstUpload = await controller.Upload("items", 1, CreateFile("spec.pdf", [1, 2, 3]), true, CancellationToken.None);
+        var firstUpload = await controller.Upload("items", 1, CreateFile("spec.pdf", [1, 2, 3]), true, false, CancellationToken.None);
         var first = (EntityAttachmentDto)((OkObjectResult)firstUpload.Result!).Value!;
-        var secondUpload = await controller.Upload("items", 1, CreateFile("photo.png", [4, 5]), false, CancellationToken.None);
+        var secondUpload = await controller.Upload("items", 1, CreateFile("photo.png", [4, 5]), false, false, CancellationToken.None);
         var second = (EntityAttachmentDto)((OkObjectResult)secondUpload.Result!).Value!;
 
         Assert.IsTrue(first.IsDefault);
@@ -44,13 +86,74 @@ public sealed class EntityAttachmentsControllerTests
     }
 
     [TestMethod]
+    public async Task DefaultFileAndDefaultIconCanBeDifferentAttachments()
+    {
+        await using var connection = await CreateDatabaseAsync();
+        await using var db = CreateContext(connection);
+        var controller = CreateController(db);
+        var defaultFileResult = await controller.Upload(
+            "items",
+            1,
+            CreateFile("manual.jpg", [1]),
+            true,
+            false,
+            CancellationToken.None);
+        var defaultFile = (EntityAttachmentDto)((OkObjectResult)defaultFileResult.Result!).Value!;
+        var iconResult = await controller.Upload(
+            "items",
+            1,
+            CreateFile("list-icon.png", [2]),
+            false,
+            true,
+            CancellationToken.None);
+        var icon = (EntityAttachmentDto)((OkObjectResult)iconResult.Result!).Value!;
+
+        Assert.IsTrue(defaultFile.IsDefault);
+        Assert.IsFalse(defaultFile.IsDefaultIcon);
+        Assert.IsFalse(icon.IsDefault);
+        Assert.IsTrue(icon.IsDefaultIcon);
+
+        var selected = await controller.SetDefaultIcon("items", 1, defaultFile.Id, CancellationToken.None);
+        Assert.IsInstanceOfType(selected.Result, typeof(OkObjectResult));
+        var records = await db.EntityAttachments.AsNoTracking().ToListAsync();
+        Assert.IsTrue(records.Single(item => item.Id == defaultFile.Id).IsDefault);
+        Assert.IsTrue(records.Single(item => item.Id == defaultFile.Id).IsDefaultIcon);
+        Assert.IsFalse(records.Single(item => item.Id == icon.Id).IsDefaultIcon);
+
+        var restored = await controller.SetDefaultIcon("items", 1, icon.Id, CancellationToken.None);
+        Assert.IsInstanceOfType(restored.Result, typeof(OkObjectResult));
+        records = await db.EntityAttachments.AsNoTracking().ToListAsync();
+        Assert.IsTrue(records.Single(item => item.Id == defaultFile.Id).IsDefault);
+        Assert.IsTrue(records.Single(item => item.Id == icon.Id).IsDefaultIcon);
+    }
+
+    [TestMethod]
+    public async Task NonImageFilesCannotBeSelectedAsDefaultIcons()
+    {
+        await using var connection = await CreateDatabaseAsync();
+        await using var db = CreateContext(connection);
+        var controller = CreateController(db);
+
+        var upload = await controller.Upload(
+            "items",
+            1,
+            CreateFile("manual.pdf", [1]),
+            false,
+            true,
+            CancellationToken.None);
+
+        Assert.IsInstanceOfType(upload.Result, typeof(BadRequestObjectResult));
+        Assert.AreEqual(0, await db.EntityAttachments.CountAsync());
+    }
+
+    [TestMethod]
     public async Task UploadRejectsUnsupportedFileTypes()
     {
         await using var connection = await CreateDatabaseAsync();
         await using var db = CreateContext(connection);
         var controller = CreateController(db);
 
-        var result = await controller.Upload("items", 1, CreateFile("script.html", [1]), false, CancellationToken.None);
+        var result = await controller.Upload("items", 1, CreateFile("script.html", [1]), false, false, CancellationToken.None);
 
         Assert.IsInstanceOfType(result.Result, typeof(BadRequestObjectResult));
         Assert.AreEqual(0, await db.EntityAttachments.CountAsync());
@@ -62,10 +165,10 @@ public sealed class EntityAttachmentsControllerTests
         await using var connection = await CreateDatabaseAsync();
         await using var db = CreateContext(connection);
         var controller = CreateController(db);
-        var firstUpload = await controller.Upload("items", 1, CreateFile("spec.pdf", [1, 2, 3]), false, CancellationToken.None);
+        var firstUpload = await controller.Upload("items", 1, CreateFile("spec.pdf", [1, 2, 3]), false, false, CancellationToken.None);
         Assert.IsInstanceOfType(firstUpload.Result, typeof(OkObjectResult));
 
-        var duplicateUpload = await controller.Upload("items", 1, CreateFile("SPEC.PDF", [4, 5, 6]), false, CancellationToken.None);
+        var duplicateUpload = await controller.Upload("items", 1, CreateFile("SPEC.PDF", [4, 5, 6]), false, false, CancellationToken.None);
 
         Assert.IsInstanceOfType(duplicateUpload.Result, typeof(BadRequestObjectResult));
         Assert.AreEqual(1, await db.EntityAttachments.CountAsync());
@@ -102,10 +205,13 @@ public sealed class EntityAttachmentsControllerTests
                 ContentType TEXT NOT NULL,
                 Content BLOB NOT NULL,
                 IsDefault INTEGER NOT NULL,
+                IsDefaultIcon INTEGER NOT NULL DEFAULT 0,
                 CreatedAtUtc TEXT NOT NULL
             );
             CREATE UNIQUE INDEX IX_EntityAttachments_OwnerType_OwnerId_IsDefault
                 ON EntityAttachments(OwnerType, OwnerId, IsDefault) WHERE IsDefault = 1;
+            CREATE UNIQUE INDEX IX_EntityAttachments_OwnerType_OwnerId_IsDefaultIcon
+                ON EntityAttachments(OwnerType, OwnerId, IsDefaultIcon) WHERE IsDefaultIcon = 1;
             CREATE TABLE AuditLogs (
                 Id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
                 EntityName TEXT NOT NULL,

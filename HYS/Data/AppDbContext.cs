@@ -207,6 +207,10 @@ namespace HYS.Data
                 .HasIndex(attachment => new { attachment.OwnerType, attachment.OwnerId, attachment.IsDefault })
                 .IsUnique()
                 .HasFilter("[IsDefault] = 1");
+            modelBuilder.Entity<EntityAttachment>()
+                .HasIndex(attachment => new { attachment.OwnerType, attachment.OwnerId, attachment.IsDefaultIcon })
+                .IsUnique()
+                .HasFilter("[IsDefaultIcon] = 1");
             modelBuilder.Entity<AppPermission>().HasKey(permission => permission.Code);
             modelBuilder.Entity<MaterialType>()
                 .HasIndex(item => item.Code)

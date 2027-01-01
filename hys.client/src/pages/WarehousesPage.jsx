@@ -14,6 +14,7 @@ import ActionButton from '../components/ActionButton';
 import PageFilterView from '../components/PageFilterView';
 import PageViewTabs from '../components/PageViewTabs';
 import EntityAttachments from '../components/EntityAttachments';
+import DefaultAttachmentIcon from '../components/DefaultAttachmentIcon';
 
 const API_URL = 'https://localhost:7027/api/warehouses';
 
@@ -72,6 +73,7 @@ function WarehousesPage({ shortcutMap, isShortcutModalOpen }) {
 
     const [filters, setFilters] = useState({
         id: '',
+        image: '',
         code: '',
         name: '',
         location: '',
@@ -93,6 +95,7 @@ function WarehousesPage({ shortcutMap, isShortcutModalOpen }) {
     const attachmentSaveRef = useRef(null);
     const [columnWidths, setColumnWidths] = useTablePreferences('warehouses', {
         id: 70,
+        image: 54,
         code: 120,
         name: 180,
         location: 140,
@@ -117,6 +120,7 @@ function WarehousesPage({ shortcutMap, isShortcutModalOpen }) {
     const [columnOrder, setColumnOrder] = useState(() => {
         const defaultOrder = [
             'id',
+            'image',
             'code',
             'name',
             'location',
@@ -320,6 +324,7 @@ function WarehousesPage({ shortcutMap, isShortcutModalOpen }) {
 
         return (
             match(w.id, filters.id) &&
+            match(w.defaultImageDataUrl ? 'Var' : 'Yok', filters.image) &&
             match(w.code, filters.code) &&
             match(w.name, filters.name) &&
             match(w.location || '-', filters.location) &&
@@ -331,6 +336,7 @@ function WarehousesPage({ shortcutMap, isShortcutModalOpen }) {
 
     // Sıralama uygula
     const sortedWarehouses = sortRows(filteredWarehouses, sortConfig, (row, key) => {
+        if (key === 'image') return row.defaultImageDataUrl ? 1 : 0;
         if (key === 'sourceType') return SOURCE_LABELS[row.sourceType] || String(row.sourceType);
         if (key === 'isActive') return row.isActive ? 'Aktif' : 'Pasif';
         return row[key];
@@ -342,7 +348,7 @@ function WarehousesPage({ shortcutMap, isShortcutModalOpen }) {
     const hasActiveFilter = Object.values(filters).some((v) => v.trim() !== '');
 
     const clearFilters = () => {
-        setFilters({ id: '', code: '', name: '', location: '', source: '', externalRef: '', status: '' });
+        setFilters({ id: '', image: '', code: '', name: '', location: '', source: '', externalRef: '', status: '' });
         setPage(1);
     };
 
@@ -389,6 +395,7 @@ function WarehousesPage({ shortcutMap, isShortcutModalOpen }) {
     };
     const columnKeys = [
         'id',
+        'image',
         'code',
         'name',
         'location',
@@ -401,6 +408,7 @@ function WarehousesPage({ shortcutMap, isShortcutModalOpen }) {
     const visibleColumnCount = columnKeys.filter(isColumnVisible).length;
     const warehouseColumns = [
         { key: 'id', label: 'ID', filterKey: 'id', placeholder: 'Ara...', cell: (w) => w.id },
+        { key: 'image', label: 'Görsel', filterKey: 'image', placeholder: 'Var/Yok', cell: (w) => w.defaultImageDataUrl ? 'Var' : 'Yok' },
         { key: 'code', label: 'Kod', filterKey: 'code', placeholder: 'İçerir...', cell: (w) => w.code },
         { key: 'name', label: 'Depo Adı', filterKey: 'name', placeholder: 'İçerir...', cell: (w) => w.name },
         { key: 'location', label: 'Konum', filterKey: 'location', placeholder: 'İçerir...', cell: (w) => w.location || '-' },
@@ -560,11 +568,14 @@ function WarehousesPage({ shortcutMap, isShortcutModalOpen }) {
                                                     <td
                                                         key={column.key}
                                                         style={{
-                                                            padding: '10px',
+                                                            padding: column.key === 'image' ? '4px' : '10px',
                                                             fontWeight: column.key === 'code' ? '600' : 'normal',
+                                                            textAlign: column.key === 'image' ? 'center' : 'left',
                                                         }}
                                                     >
-                                                        {column.key === 'isActive' ? (
+                                                        {column.key === 'image' ? (
+                                                            <DefaultAttachmentIcon src={w.defaultImageDataUrl} alt={`${w.code} görseli`} />
+                                                        ) : column.key === 'isActive' ? (
                                                             <span
                                                                 style={{
                                                                     padding: '2px 8px',

@@ -1,5 +1,6 @@
 ﻿using HYS.Data;
 using HYS.Models;
+using HYS.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -18,11 +19,31 @@ namespace HYS.Controllers
 
         // 1. Tüm depoları veritabanından listele (GET: api/warehouses)
         [HttpGet]
-        public async Task<ActionResult<IEnumerable<Warehouse>>> GetWarehouses()
+        public async Task<ActionResult<IEnumerable<object>>> GetWarehouses(CancellationToken cancellationToken)
         {
-            return await _context.Warehouses
+            var warehouses = await _context.Warehouses
+                .AsNoTracking()
                 .OrderByDescending(w => w.Id)
-                .ToListAsync();
+                .ToListAsync(cancellationToken);
+            var defaultImages = await EntityAttachmentIcons.GetDefaultImagesAsync(
+                _context,
+                "warehouses",
+                warehouses.Select(warehouse => warehouse.Id).ToArray(),
+                cancellationToken);
+
+            return Ok(warehouses.Select(warehouse => new
+            {
+                warehouse.Id,
+                warehouse.Code,
+                warehouse.Name,
+                warehouse.Location,
+                warehouse.IsActive,
+                warehouse.IsDefault,
+                warehouse.SourceType,
+                warehouse.ExternalReferenceId,
+                warehouse.CreatedAt,
+                DefaultImageDataUrl = defaultImages.GetValueOrDefault(warehouse.Id),
+            }));
         }
 
         // 2. Yeni depo ekle (POST: api/warehouses)

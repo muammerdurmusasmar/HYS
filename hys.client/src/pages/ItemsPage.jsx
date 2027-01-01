@@ -14,6 +14,7 @@ import ActionButton from '../components/ActionButton';
 import PageFilterView from '../components/PageFilterView';
 import PageViewTabs from '../components/PageViewTabs';
 import EntityAttachments from '../components/EntityAttachments';
+import DefaultAttachmentIcon from '../components/DefaultAttachmentIcon';
 const API_URL = 'https://localhost:7027/api/items';
 const MATERIAL_UNITS_URL = 'https://localhost:7027/api/material-units';
 const MATERIAL_SCOPES_URL = 'https://localhost:7027/api/material-scopes';
@@ -31,7 +32,7 @@ const SOURCE_LABELS = {
     5: 'Yapay Zekâ',
 };
 
-const SPECIAL_CODE_FIELDS = Array.from({ length: 10 }, (_, index) => ({
+const SPECIAL_CODE_FIELDS = Array.from({ length: 12 }, (_, index) => ({
     key: `specialCode${index + 1}`,
     label: `Özel Kod ${index + 1}`,
 }));
@@ -105,6 +106,7 @@ function ItemsPage({ shortcutMap, isShortcutModalOpen, onOpenMovement }) {
     const [pageSize, setPageSize] = useState(10);
     const [columnWidths, setColumnWidths] = useTablePreferences('items', {
         id: 70,
+        image: 54,
         code: 120,
         name: 200,
         unit: 90,
@@ -123,6 +125,7 @@ function ItemsPage({ shortcutMap, isShortcutModalOpen, onOpenMovement }) {
     });
     const itemColumnKeys = [
         'id',
+        'image',
         'code',
         'name',
         'unit',
@@ -158,6 +161,7 @@ function ItemsPage({ shortcutMap, isShortcutModalOpen, onOpenMovement }) {
     });
     const itemColumnLabels = {
         id: 'ID',
+        image: 'Görsel',
         code: 'Kod',
         name: 'Malzeme Adı',
         unit: 'Birim',
@@ -176,6 +180,7 @@ function ItemsPage({ shortcutMap, isShortcutModalOpen, onOpenMovement }) {
     };
     const itemFilterFields = {
         id: 'id',
+        image: 'image',
         code: 'code',
         name: 'name',
         unit: 'unit',
@@ -195,6 +200,7 @@ function ItemsPage({ shortcutMap, isShortcutModalOpen, onOpenMovement }) {
 
     const itemFilterPlaceholders = {
         id: 'Ara',
+        image: 'Var/Yok',
         code: 'İçerir...',
         name: 'İçerir...',
         unit: 'İçerir...',
@@ -267,7 +273,7 @@ function ItemsPage({ shortcutMap, isShortcutModalOpen, onOpenMovement }) {
     const [detailData, setDetailData] = useState({ totalCount: 0, page: 1, pageSize: 10, totalPages: 0, items: [] });
 
     const [filters, setFilters] = useState({
-        id: '', code: '', name: '', unit: '', category: '', materialCategory: '',
+        id: '', image: '', code: '', name: '', unit: '', category: '', materialCategory: '',
         totalStock: '', minStock: '', source: '', externalRef: '', status: '',
         materialScope: '', materialGroup: '', materialSubgroup: '', materialSpecialCode: '',
         ...Object.fromEntries(CUSTOM_ITEM_CODE_FIELDS.map(({ key }) => [key, ''])),
@@ -598,6 +604,7 @@ function ItemsPage({ shortcutMap, isShortcutModalOpen, onOpenMovement }) {
 
         return (
             match(item.id, filters.id) &&
+            match(item.defaultImageDataUrl ? 'Var' : 'Yok', filters.image) &&
             match(item.code, filters.code) &&
             match(item.name, filters.name) &&
             match(item.unit, filters.unit) &&
@@ -617,6 +624,7 @@ function ItemsPage({ shortcutMap, isShortcutModalOpen, onOpenMovement }) {
     });
 
     const sortedItems = sortRows(filteredItems, sortConfig, (row, key) => {
+        if (key === 'image') return row.defaultImageDataUrl ? 1 : 0;
         if (key === 'sourceType') return SOURCE_LABELS[row.sourceType] || String(row.sourceType);
         if (key === 'isActive') return row.isActive ? 'Aktif' : 'Pasif';
         return row[key];
@@ -634,7 +642,7 @@ function ItemsPage({ shortcutMap, isShortcutModalOpen, onOpenMovement }) {
 
     const clearFilters = () => {
         setFilters({
-            id: '', code: '', name: '', unit: '', category: '', materialCategory: '',
+            id: '', image: '', code: '', name: '', unit: '', category: '', materialCategory: '',
             totalStock: '', minStock: '', source: '', externalRef: '', status: '',
             materialScope: '', materialGroup: '', materialSubgroup: '', materialSpecialCode: '',
             ...Object.fromEntries(CUSTOM_ITEM_CODE_FIELDS.map(({ key }) => [key, ''])),
@@ -987,6 +995,14 @@ function ItemsPage({ shortcutMap, isShortcutModalOpen, onOpenMovement }) {
                                                     style={{ borderBottom: '1px solid #e2e8f0', backgroundColor: isSelected ? '#dbeafe' : '#ffffff', cursor: 'pointer', userSelect: 'none' }}
                                                 >
                                                     {visibleItemColumnKeys.map((key) => {
+                                                        if (key === 'image') {
+                                                            return (
+                                                                <td key={key} style={{ padding: '4px', textAlign: 'center' }}>
+                                                                    <DefaultAttachmentIcon src={item.defaultImageDataUrl} alt={`${item.code} görseli`} />
+                                                                </td>
+                                                            );
+                                                        }
+
                                                         if (key === 'totalStock') {
                                                             return (
                                                                 <td
@@ -1235,6 +1251,10 @@ function ItemsPage({ shortcutMap, isShortcutModalOpen, onOpenMovement }) {
                                 hidden={editorTab !== 'details'}
                                 style={{ display: editorTab === 'details' ? 'flex' : 'none', flexDirection: 'column', gap: '12px' }}
                             >
+                            <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '14px', cursor: 'pointer', marginTop: '4px' }}>
+                                <input type="checkbox" checked={formData.isActive} onChange={(e) => setFormData({ ...formData, isActive: e.target.checked, isDefault: e.target.checked ? formData.isDefault : false })} />
+                                Aktif
+                            </label>
                             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                                 <div>
                                     <label style={{ display: 'block', fontSize: '13px', fontWeight: '600', marginBottom: '4px', textAlign: 'left' }}>Malzeme Kodu *</label>
@@ -1335,47 +1355,6 @@ function ItemsPage({ shortcutMap, isShortcutModalOpen, onOpenMovement }) {
                                 </div>
                             </div>
 
-                            <section style={{ display: 'grid', gap: '10px', padding: '12px', border: '1px solid #e2e8f0', borderRadius: '8px', background: '#f8fafc' }}>
-                                <strong style={{ fontSize: '14px' }}>Özel Kodlar</strong>
-                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '10px' }}>
-                                    <label style={{ display: 'grid', gap: '4px', fontSize: '13px', fontWeight: 600 }}>
-                                        Özel Kod
-                                        <select value={formData.materialSpecialCodeId} onChange={(event) => setFormData({ ...formData, materialSpecialCodeId: event.target.value })} style={inputStyle}>
-                                            <option value="">Seçiniz</option>
-                                            {availableSpecialCodes.map((specialCode) => (
-                                                <option key={specialCode.id} value={specialCode.id}>{specialCode.groupCode} · {specialCode.code} - {specialCode.name}</option>
-                                            ))}
-                                        </select>
-                                    </label>
-                                    {SPECIAL_CODE_FIELDS.slice(0, 1).map(({ key, label }) => (
-                                        <label key={key} style={{ display: 'grid', gap: '4px', fontSize: '13px', fontWeight: 600 }}>
-                                            {label}
-                                            <input
-                                                type="text"
-                                                maxLength={100}
-                                                value={formData[key] || ''}
-                                                onChange={(event) => setFormData({ ...formData, [key]: event.target.value })}
-                                                style={inputStyle}
-                                            />
-                                        </label>
-                                    ))}
-                                </div>
-                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '10px' }}>
-                                    {SPECIAL_CODE_FIELDS.slice(1).map(({ key, label }) => (
-                                        <label key={key} style={{ display: 'grid', gap: '4px', fontSize: '13px', fontWeight: 600 }}>
-                                            {label}
-                                            <input
-                                                type="text"
-                                                maxLength={100}
-                                                value={formData[key] || ''}
-                                                onChange={(event) => setFormData({ ...formData, [key]: event.target.value })}
-                                                style={inputStyle}
-                                            />
-                                        </label>
-                                    ))}
-                                </div>
-                            </section>
-
                             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                                 <div>
                                     <label style={{ display: 'block', fontSize: '13px', fontWeight: '600', marginBottom: '4px', textAlign: 'left' }}>Veri Kaynağı (Parametrik)</label>
@@ -1392,14 +1371,38 @@ function ItemsPage({ shortcutMap, isShortcutModalOpen, onOpenMovement }) {
                                 </div>
                             </div>
 
-                            <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '14px', cursor: 'pointer', marginTop: '4px' }}>
-                                <input type="checkbox" checked={formData.isActive} onChange={(e) => setFormData({ ...formData, isActive: e.target.checked, isDefault: e.target.checked ? formData.isDefault : false })} />
-                                Malzeme Aktif
-                            </label>
-                            <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '14px', cursor: formData.isActive ? 'pointer' : 'not-allowed', marginTop: '4px' }}>
-                                <input type="checkbox" checked={formData.isActive && formData.isDefault} disabled={!formData.isActive} onChange={(e) => setFormData({ ...formData, isDefault: e.target.checked })} />
-                                Varsayılan Malzeme
-                            </label>
+                            <section style={{ display: 'grid', gap: '10px', padding: '12px', border: '1px solid #e2e8f0', borderRadius: '8px', background: '#f8fafc' }}>
+                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '10px' }}>
+                                    <label style={{ display: 'grid', gap: '4px', fontSize: '13px', fontWeight: 600 }}>
+                                        Özel Kod
+                                        <select value={formData.materialSpecialCodeId} onChange={(event) => setFormData({ ...formData, materialSpecialCodeId: event.target.value })} style={inputStyle}>
+                                            <option value="">Seçiniz</option>
+                                            {availableSpecialCodes.map((specialCode) => (
+                                                <option key={specialCode.id} value={specialCode.id}>{specialCode.groupCode} · {specialCode.code} - {specialCode.name}</option>
+                                            ))}
+                                        </select>
+                                    </label>
+                                    <div />
+                                    <div />
+                                    <div />
+                                </div>
+                                {[SPECIAL_CODE_FIELDS.slice(0, 4), SPECIAL_CODE_FIELDS.slice(4, 8), SPECIAL_CODE_FIELDS.slice(8, 12)].map((row, rowIndex) => (
+                                    <div key={rowIndex} style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '10px' }}>
+                                        {row.map(({ key, label }) => (
+                                            <label key={key} style={{ display: 'grid', gap: '4px', fontSize: '13px', fontWeight: 600 }}>
+                                                {label}
+                                                <input
+                                                    type="text"
+                                                    maxLength={100}
+                                                    value={formData[key] || ''}
+                                                    onChange={(event) => setFormData({ ...formData, [key]: event.target.value })}
+                                                    style={inputStyle}
+                                                />
+                                            </label>
+                                        ))}
+                                    </div>
+                                ))}
+                            </section>
                             </div>
 
                             <div

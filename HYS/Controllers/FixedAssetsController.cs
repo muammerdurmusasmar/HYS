@@ -1,5 +1,6 @@
 using HYS.Data;
 using HYS.Models;
+using HYS.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -32,6 +33,11 @@ public sealed class FixedAssetsController : ControllerBase
             .Select(record => new { record.AssetId, record.RecipientName, record.Department, record.AssignedAt })
             .ToListAsync(cancellationToken);
         var custodyByAsset = activeCustodies.ToDictionary(record => record.AssetId);
+        var defaultImages = await EntityAttachmentIcons.GetDefaultImagesAsync(
+            _db,
+            "assets",
+            assets.Select(asset => asset.Id).ToArray(),
+            cancellationToken);
 
         return Ok(assets.Select(asset =>
         {
@@ -106,6 +112,7 @@ public sealed class FixedAssetsController : ControllerBase
                 CurrentDepartment = custody?.Department,
                 CurrentCustodyAssignedAt = custody?.AssignedAt,
                 CustodyStatus = custody is null ? "Boşta" : "Zimmetli",
+                DefaultImageDataUrl = defaultImages.GetValueOrDefault(asset.Id),
             };
         }));
     }

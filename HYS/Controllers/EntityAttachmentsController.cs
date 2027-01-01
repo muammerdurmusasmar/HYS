@@ -41,6 +41,7 @@ public sealed class EntityAttachmentsController(AppDbContext db) : ControllerBas
             .AsNoTracking()
             .Where(item => item.OwnerType == ownerType && item.OwnerId == ownerId)
             .OrderByDescending(item => item.IsDefault)
+            .ThenByDescending(item => item.IsDefaultIcon)
             .ThenByDescending(item => item.CreatedAtUtc)
             .ToListAsync(cancellationToken);
 
@@ -54,6 +55,7 @@ public sealed class EntityAttachmentsController(AppDbContext db) : ControllerBas
         int ownerId,
         IFormFile file,
         [FromForm] bool isDefault = false,
+        [FromForm] bool isDefaultIcon = false,
         CancellationToken cancellationToken = default)
     {
         ownerType = NormalizeOwnerType(ownerType);
@@ -74,6 +76,8 @@ public sealed class EntityAttachmentsController(AppDbContext db) : ControllerBas
         var extension = Path.GetExtension(fileName);
         if (!SupportedFileTypes.TryGetValue(extension, out var contentType))
             return BadRequest("Bu dosya türü desteklenmiyor.");
+        if (isDefaultIcon && !contentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+            return BadRequest("Yalnızca görseller ana liste simgesi olabilir.");
 
         await using var memory = new MemoryStream();
         await file.CopyToAsync(memory, cancellationToken);
@@ -87,17 +91,25 @@ public sealed class EntityAttachmentsController(AppDbContext db) : ControllerBas
             IsDefault = isDefault || !await db.EntityAttachments.AnyAsync(
                 item => item.OwnerType == ownerType && item.OwnerId == ownerId && item.IsDefault,
                 cancellationToken),
+            IsDefaultIcon = isDefaultIcon,
             CreatedAtUtc = DateTime.UtcNow,
         };
 
         if (attachment.FileName.Length > 255) return BadRequest("Dosya adı en fazla 255 karakter olabilir.");
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        if (attachment.IsDefault)
+        if (attachment.IsDefault || attachment.IsDefaultIcon)
         {
             var defaults = await db.EntityAttachments
-                .Where(item => item.OwnerType == ownerType && item.OwnerId == ownerId && item.IsDefault)
+                .Where(item =>
+                    item.OwnerType == ownerType &&
+                    item.OwnerId == ownerId &&
+                    ((attachment.IsDefault && item.IsDefault) || (attachment.IsDefaultIcon && item.IsDefaultIcon)))
                 .ToListAsync(cancellationToken);
-            foreach (var existing in defaults) existing.IsDefault = false;
+            foreach (var existing in defaults)
+            {
+                if (attachment.IsDefault && existing.IsDefault) existing.IsDefault = false;
+                if (attachment.IsDefaultIcon && existing.IsDefaultIcon) existing.IsDefaultIcon = false;
+            }
             if (defaults.Count > 0) await db.SaveChangesAsync(cancellationToken);
         }
 
@@ -126,6 +138,33 @@ public sealed class EntityAttachmentsController(AppDbContext db) : ControllerBas
             if (attachment.Id != selected.Id) attachment.IsDefault = false;
         await db.SaveChangesAsync(cancellationToken);
         selected.IsDefault = true;
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return Ok(ToDto(selected));
+    }
+
+    [HttpPut("{attachmentId:int}/default-icon")]
+    public async Task<ActionResult<EntityAttachmentDto>> SetDefaultIcon(
+        string ownerType,
+        int ownerId,
+        int attachmentId,
+        CancellationToken cancellationToken)
+    {
+        ownerType = NormalizeOwnerType(ownerType);
+        if (ownerType.Length == 0) return BadRequest("Geçersiz kayıt türü.");
+        var attachments = await db.EntityAttachments
+            .Where(item => item.OwnerType == ownerType && item.OwnerId == ownerId)
+            .ToListAsync(cancellationToken);
+        var selected = attachments.FirstOrDefault(item => item.Id == attachmentId);
+        if (selected is null) return NotFound("Dosya bulunamadı.");
+        if (!selected.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+            return BadRequest("Yalnızca görseller ana liste simgesi olabilir.");
+
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        foreach (var attachment in attachments)
+            if (attachment.Id != selected.Id) attachment.IsDefaultIcon = false;
+        await db.SaveChangesAsync(cancellationToken);
+        selected.IsDefaultIcon = true;
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return Ok(ToDto(selected));
@@ -190,6 +229,7 @@ public sealed class EntityAttachmentsController(AppDbContext db) : ControllerBas
             attachment.FileName,
             attachment.ContentType,
             attachment.IsDefault,
+            attachment.IsDefaultIcon,
             attachment.CreatedAtUtc,
             attachment.Content.Length);
 }
@@ -199,5 +239,6 @@ public sealed record EntityAttachmentDto(
     string FileName,
     string ContentType,
     bool IsDefault,
+    bool IsDefaultIcon,
     DateTime CreatedAtUtc,
     long FileSize);

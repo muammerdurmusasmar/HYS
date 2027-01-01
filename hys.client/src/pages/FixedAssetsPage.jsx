@@ -14,6 +14,7 @@ import ActionButton from '../components/ActionButton';
 import PageFilterView from '../components/PageFilterView';
 import PageViewTabs from '../components/PageViewTabs';
 import EntityAttachments from '../components/EntityAttachments';
+import DefaultAttachmentIcon from '../components/DefaultAttachmentIcon';
 
 const API_URL = 'https://localhost:7027/api/fixedassets';
 const CURRENTS_URL = 'https://localhost:7027/api/currents/lookups';
@@ -29,7 +30,7 @@ const ASSET_DEFINITION_FIELDS = [
     { key: 'projectDefinitionId', kind: 'project', label: 'Proje', required: false },
 ];
 const KEYS = [
-    'id', 'code', 'name', 'categoryId', 'category', 'statusName', 'typeName', 'groupName', 'sectionName',
+    'id', 'image', 'code', 'name', 'categoryId', 'category', 'statusName', 'typeName', 'groupName', 'sectionName',
     'usagePlaceName', 'operationName', 'projectName', 'parentAssetCode', 'ownerName', 'ownerId', 'address', 'brandId',
     'brand', 'modelId', 'model', 'expenseCenter', 'serialNumber', 'barcodeCode', 'maintenanceScore',
     'purchaseDate', 'purchaseCost', 'minuteProductionCost', 'maintenanceCost', 'downtimeCost', 'isLine',
@@ -39,6 +40,7 @@ const KEYS = [
 ];
 const COLUMNS = [
     { key: 'id', label: 'ID', value: 'id' },
+    { key: 'image', label: 'Görsel', value: (row) => row.defaultImageDataUrl ? 'Var' : 'Yok' },
     { key: 'code', label: 'KODU', value: 'code' },
     { key: 'name', label: 'TANIMI', value: 'name' },
     { key: 'categoryId', label: 'KategoriID', value: 'categoryId' },
@@ -87,8 +89,8 @@ const COLUMNS = [
 ];
 const EMPTY = { code: '', name: '', category: 'Genel', statusDefinitionId: '', typeDefinitionId: '', groupDefinitionId: '', sectionDefinitionId: '', usagePlaceDefinitionId: '', operationDefinitionId: '', projectDefinitionId: '', parentAssetCode: '', address: '', expenseCenter: '', barcodeCode: '', maintenanceScore: '', purchaseCost: '', purchaseCurrencyCode: 'TL', minuteProductionCost: '', minuteProductionCurrencyCode: 'TL', maintenanceCost: '', maintenanceCurrencyCode: 'TL', downtimeCost: '', downtimeCurrencyCode: 'TL', isLine: false, isCirculatingAsset: false, isRentalAsset: false, isMainAsset: false, brand: '', brandId: '', model: '', modelId: '', serialNumber: '', plateNumber: '', doorNumber: '', ownerName: '', currentId: '', chassisNumber: '', engineNumber: '', color: '', colorId: '', responsibleName: '', responsiblePhone: '', requiresMaintenance: false, purchaseDate: '', description: '', isActive: true };
 const FILTER_KEYS = Object.fromEntries(KEYS.map((key) => [key, key === 'isActive' ? 'status' : key]));
-const FILTER_HINTS = Object.fromEntries(KEYS.map((key) => [key, ['isActive'].includes(key) ? 'Aktif/Pasif' : key === 'requiresMaintenance' ? 'Gerektirir/Gerektirmez' : key === 'custodyStatus' ? 'Boşta/Zimmetli' : 'İçerir…']));
-const DEFAULT_WIDTHS = Object.fromEntries(KEYS.map((key) => [key, key === 'id' ? 65 : key === 'code' ? 145 : key === 'name' ? 200 : 145]));
+const FILTER_HINTS = Object.fromEntries(KEYS.map((key) => [key, ['isActive'].includes(key) ? 'Aktif/Pasif' : key === 'requiresMaintenance' ? 'Gerektirir/Gerektirmez' : key === 'custodyStatus' ? 'Boşta/Zimmetli' : key === 'image' ? 'Var/Yok' : 'İçerir…']));
+const DEFAULT_WIDTHS = Object.fromEntries(KEYS.map((key) => [key, key === 'image' ? 54 : key === 'id' ? 65 : key === 'code' ? 145 : key === 'name' ? 200 : 145]));
 const INPUT_STYLE = { width: '100%', boxSizing: 'border-box', padding: '8px', border: '1px solid #cbd5e1', borderRadius: '6px', background: '#fff', color: '#1e293b' };
 const BUTTON_STYLE = { padding: '8px 12px', border: '1px solid #cbd5e1', borderRadius: '6px', background: '#fff', color: '#334155', fontWeight: 600, cursor: 'pointer' };
 
@@ -159,6 +161,7 @@ function FixedAssetsPage({ shortcutMap = { NEW_RECORD: 'Ctrl+N', EDIT_RECORD: 'C
         return String(raw ?? '').toLocaleLowerCase('tr-TR').includes(filter);
     })), [assets, filters]);
     const sortedRows = useMemo(() => sortRows(filteredRows, sortConfig, (row, key) => {
+        if (key === 'image') return row.defaultImageDataUrl ? 1 : 0;
         if (key === 'purchaseDate') return row.purchaseDate ? new Date(row.purchaseDate).getTime() : null;
         if (key === 'purchaseCost') return row.purchaseCost == null ? null : Number(row.purchaseCost);
         if (key === 'isActive') return row.isActive;
@@ -270,6 +273,7 @@ function FixedAssetsPage({ shortcutMap = { NEW_RECORD: 'Ctrl+N', EDIT_RECORD: 'C
     const setFilter = (key, value) => { setFilters((current) => ({ ...current, [FILTER_KEYS[key]]: value })); setPage(1); };
     const clearFilters = () => { setFilters(Object.fromEntries(KEYS.map((key) => [FILTER_KEYS[key], '']))); setPage(1); };
     const formatCell = (asset, key) => {
+        if (key === 'image') return <DefaultAttachmentIcon src={asset.defaultImageDataUrl} alt={`${asset.code} görseli`} />;
         if (key === 'purchaseDate') return asset.purchaseDate ? new Date(asset.purchaseDate).toLocaleDateString('tr-TR') : '-';
         if (['purchaseCost', 'minuteProductionCost', 'maintenanceCost', 'downtimeCost'].includes(key)) {
             const currencyKey = { purchaseCost: 'purchaseCurrencyCode', minuteProductionCost: 'minuteProductionCurrencyCode', maintenanceCost: 'maintenanceCurrencyCode', downtimeCost: 'downtimeCurrencyCode' }[key];
@@ -418,7 +422,7 @@ function FixedAssetsPage({ shortcutMap = { NEW_RECORD: 'Ctrl+N', EDIT_RECORD: 'C
                             </thead>
                             <tbody>
                                 {pagination.pagedRows.length === 0 ? <tr><td colSpan={Math.max(1, orderedColumns.length)} style={{ padding: '24px', textAlign: 'center', color: '#64748b' }}>{assets.length ? 'Filtreye uygun demirbaş bulunamadı.' : 'Henüz demirbaş kaydı yok.'}</td></tr> : (
-                                    <GroupedTableRows rows={pagination.pagedRows} groupKeys={groupKeys.filter((key) => !hiddenColumns.includes(key))} columns={COLUMNS} getGroupValue={(row, key) => row[key]} colSpan={orderedColumns.length} renderRow={(asset) => <tr key={asset.id} onClick={() => setSelectedId(asset.id)} onDoubleClick={() => openEdit(asset)} title={`Seçmek için tıkla, düzenlemek için ${shortcutMap.EDIT_RECORD} / çift tıkla`} style={{ borderBottom: '1px solid #e2e8f0', backgroundColor: asset.id === selectedId ? '#dbeafe' : '#fff', cursor: 'pointer' }}>{orderedColumns.map((column) => <td key={column.key} style={{ padding: '9px 10px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{formatCell(asset, column.key)}</td>)}</tr>} />
+                                    <GroupedTableRows rows={pagination.pagedRows} groupKeys={groupKeys.filter((key) => !hiddenColumns.includes(key))} columns={COLUMNS} getGroupValue={(row, key) => key === 'image' ? (row.defaultImageDataUrl ? 'Var' : 'Yok') : row[key]} colSpan={orderedColumns.length} renderRow={(asset) => <tr key={asset.id} onClick={() => setSelectedId(asset.id)} onDoubleClick={() => openEdit(asset)} title={`Seçmek için tıkla, düzenlemek için ${shortcutMap.EDIT_RECORD} / çift tıkla`} style={{ borderBottom: '1px solid #e2e8f0', backgroundColor: asset.id === selectedId ? '#dbeafe' : '#fff', cursor: 'pointer' }}>{orderedColumns.map((column) => <td key={column.key} style={{ padding: column.key === 'image' ? '4px' : '9px 10px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: column.key === 'image' ? 'center' : 'left' }}>{formatCell(asset, column.key)}</td>)}</tr>} />
                                 )}
                             </tbody>
                         </table>

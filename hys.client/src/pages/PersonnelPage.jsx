@@ -4,6 +4,7 @@ import { hasPermission } from '../auth/permissionAccess';
 import ActionButton from '../components/ActionButton';
 import ListToolbarCount from '../components/ListToolbarCount';
 import EntityAttachments from '../components/EntityAttachments';
+import DefaultAttachmentIcon from '../components/DefaultAttachmentIcon';
 
 const API_URL = 'https://localhost:7027/api/personnel';
 
@@ -214,7 +215,7 @@ function PersonnelPage() {
                     <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '14px' }}>
                         <thead>
                             <tr style={{ background: '#f1f5f9', textAlign: 'left' }}>
-                                {['PDKS No', 'Personel Adı', 'T.C. Kimlik No', 'Proje', 'Bölüm', 'Departman', 'Görev', 'Durum'].map((label) => <th key={label} style={{ padding: '10px' }}>{label}</th>)}
+                                {['PDKS No', 'Personel Adı', 'Görsel', 'T.C. Kimlik No', 'Proje', 'Bölüm', 'Departman', 'Görev', 'Durum'].map((label) => <th key={label} style={{ padding: '10px' }}>{label}</th>)}
                             </tr>
                         </thead>
                         <tbody>
@@ -227,6 +228,9 @@ function PersonnelPage() {
                                 >
                                     <td style={cellStyle}>{person.pdksNumber || '-'}</td>
                                     <td style={cellStyle}>{person.name}</td>
+                                    <td style={{ ...cellStyle, padding: '4px', textAlign: 'center' }}>
+                                        <DefaultAttachmentIcon src={person.defaultImageDataUrl} alt={`${person.name} görseli`} />
+                                    </td>
                                     <td style={cellStyle}>{person.nationalId || '-'}</td>
                                     <td style={cellStyle}>{person.project || '-'}</td>
                                     <td style={cellStyle}>{person.section || '-'}</td>
@@ -235,7 +239,7 @@ function PersonnelPage() {
                                     <td style={cellStyle}>{person.isActive ? 'Aktif' : 'Pasif'}</td>
                                 </tr>
                             ))}
-                            {filteredPeople.length === 0 && <tr><td colSpan={8} style={{ padding: '24px', textAlign: 'center', color: '#64748b' }}>Personel kaydı bulunamadı.</td></tr>}
+                            {filteredPeople.length === 0 && <tr><td colSpan={9} style={{ padding: '24px', textAlign: 'center', color: '#64748b' }}>Personel kaydı bulunamadı.</td></tr>}
                         </tbody>
                     </table>
                 </div>

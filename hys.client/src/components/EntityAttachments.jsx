@@ -2,10 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiFetch, readApiError } from '../apiClient';
 import { hasPermission } from '../auth/permissionAccess';
 import ActionButton from './ActionButton';
+import { createImageIconFile } from '../utils/imageIcon';
 import * as XLSX from 'xlsx';
 
 const API_URL = 'https://localhost:7027/api/entity-attachments';
 const FILE_ACCEPT = '.pdf,.png,.jpg,.jpeg,.gif,.webp,.doc,.docx,.xls,.xlsx,.csv,.txt';
+const MAXIMUM_FILE_SIZE = 10 * 1024 * 1024;
+const isImageContentType = (contentType) => contentType?.toLowerCase().startsWith('image/') ?? false;
 
 const formatFileSize = (bytes) => {
     if (!Number.isFinite(bytes) || bytes < 0) return '';
@@ -29,6 +32,7 @@ function EntityAttachments({ entityType, entityId, permissionModule, embedded = 
     const [pendingUploads, setPendingUploads] = useState([]);
     const [file, setFile] = useState(null);
     const [makeDefault, setMakeDefault] = useState(false);
+    const [makeDefaultIcon, setMakeDefaultIcon] = useState(false);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
     const [errorOwnerUrl, setErrorOwnerUrl] = useState('');
@@ -55,6 +59,30 @@ function EntityAttachments({ entityType, entityId, permissionModule, embedded = 
         setError(message);
         setErrorOwnerUrl(entityUrl);
     }, [entityUrl]);
+
+    const selectFile = async (event) => {
+        const selectedFile = event.target.files?.[0];
+        setFile(null);
+        setMakeDefault(false);
+        setMakeDefaultIcon(false);
+        if (!selectedFile) return;
+        if (selectedFile.size > MAXIMUM_FILE_SIZE) {
+            showError('Dosya boyutu 10 MB sınırını aşamaz.');
+            event.target.value = '';
+            return;
+        }
+
+        setBusy(true);
+        showError('');
+        try {
+            setFile(await createImageIconFile(selectedFile));
+        } catch (selectionError) {
+            event.target.value = '';
+            showError(selectionError.message || 'Dosya hazırlanamadı.');
+        } finally {
+            setBusy(false);
+        }
+    };
 
     const loadAttachments = useCallback(async () => {
         if (!entityUrl || !canRead) {
@@ -111,12 +139,14 @@ function EntityAttachments({ entityType, entityId, permissionModule, embedded = 
                 id: nextUploadIdRef.current++,
                 file,
                 isDefault: makeDefault,
+                isDefaultIcon: makeDefaultIcon,
             }];
             pendingUploadsRef.current = nextUploads;
             setPendingUploads(nextUploads);
             setFile(null);
             if (fileInputRef.current) fileInputRef.current.value = '';
             setMakeDefault(false);
+            setMakeDefaultIcon(false);
             showError('');
             return;
         }
@@ -127,12 +157,14 @@ function EntityAttachments({ entityType, entityId, permissionModule, embedded = 
             const body = new FormData();
             body.append('file', file);
             body.append('isDefault', String(makeDefault));
+            body.append('isDefaultIcon', String(makeDefaultIcon));
             const response = await apiFetch(entityUrl, { method: 'POST', body });
             if (!response.ok) throw new Error(await readApiError(response, 'Dosya yüklenemedi.'));
             setFile(null);
             if (fileInputRef.current) fileInputRef.current.value = '';
             await loadAttachments();
             setMakeDefault(false);
+            setMakeDefaultIcon(false);
         } catch (uploadError) {
             showError(uploadError.message);
         } finally {
@@ -146,6 +178,20 @@ function EntityAttachments({ entityType, entityId, permissionModule, embedded = 
         try {
             const response = await apiFetch(`${entityUrl}/${attachmentId}/default`, { method: 'PUT' });
             if (!response.ok) throw new Error(await readApiError(response, 'Varsayılan dosya seçilemedi.'));
+            await loadAttachments();
+        } catch (updateError) {
+            showError(updateError.message);
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    const chooseDefaultIcon = async (attachmentId) => {
+        setBusy(true);
+        showError('');
+        try {
+            const response = await apiFetch(`${entityUrl}/${attachmentId}/default-icon`, { method: 'PUT' });
+            if (!response.ok) throw new Error(await readApiError(response, 'Varsayılan ikon seçilemedi.'));
             await loadAttachments();
         } catch (updateError) {
             showError(updateError.message);
@@ -217,6 +263,7 @@ function EntityAttachments({ entityType, entityId, permissionModule, embedded = 
                 const body = new FormData();
                 body.append('file', upload.file);
                 body.append('isDefault', String(upload.isDefault));
+                body.append('isDefaultIcon', String(upload.isDefaultIcon));
                 const response = await apiFetch(entityUrl, { method: 'POST', body });
                 if (!response.ok) throw new Error(await readApiError(response, 'Dosya yüklenemedi.'));
                 const nextUploads = pendingUploadsRef.current.filter((item) => item.id !== upload.id);
@@ -362,7 +409,7 @@ function EntityAttachments({ entityType, entityId, permissionModule, embedded = 
             <section style={{ display: 'grid', gap: '10px', marginTop: '6px', padding: '14px', border: '1px solid #e2e8f0', borderRadius: '8px', background: '#f8fafc' }}>
                 <div>
                     <strong style={{ fontSize: '14px' }}>Ekli Dosyalar</strong>
-                    <div style={{ marginTop: '3px', fontSize: '12px', color: '#64748b' }}>PDF, görsel ve Office dosyaları; en fazla 10 MB.</div>
+                    <div style={{ marginTop: '3px', fontSize: '12px', color: '#64748b' }}>PDF, görsel ve Office dosyaları; en fazla 10 MB. Görseller kare simgeye dönüştürülür.</div>
                 </div>
                 {error && errorOwnerUrl === entityUrl && <div role="alert" style={{ color: '#b91c1c', fontSize: '13px' }}>{error}</div>}
                 {currentAttachments.length === 0 ? (
@@ -374,7 +421,8 @@ function EntityAttachments({ entityType, entityId, permissionModule, embedded = 
                                 <span style={{ flex: '1 1 200px', overflowWrap: 'anywhere', fontSize: '13px' }}>
                                     {attachment.fileName}
                                     {Number.isFinite(attachment.fileSize) && <small style={{ marginLeft: '8px', color: '#64748b', fontSize: '12px' }}>{formatFileSize(attachment.fileSize)}</small>}
-                                    {attachment.isDefault && <strong style={{ marginLeft: '8px', color: '#166534', fontSize: '12px' }}>Varsayılan</strong>}
+                                    {attachment.isDefault && <strong style={{ marginLeft: '8px', color: '#166534', fontSize: '12px' }}>Varsayılan dosya</strong>}
+                                    {attachment.isDefaultIcon && <strong style={{ marginLeft: '8px', color: '#166534', fontSize: '12px' }}>Ana liste simgesi</strong>}
                                     {onSaveRef && pendingDeleteIds.includes(attachment.id) && <strong style={{ display: 'block', color: '#c2410c', fontSize: '12px' }}>Kaydedince silinecek</strong>}
                                 </span>
                                 <ActionButton
@@ -398,7 +446,34 @@ function EntityAttachments({ entityType, entityId, permissionModule, embedded = 
                                 >
                                     İndir
                                 </ActionButton>
-                                {canUpdate && <ActionButton action="edit" variant="secondary" disabled={busy || attachment.isDefault} onClick={() => chooseDefault(attachment.id)}>Varsayılan seç</ActionButton>}
+                                {canUpdate && (
+                                    <ActionButton
+                                        action="edit"
+                                        icon="star"
+                                        iconOnly
+                                        variant="secondary"
+                                        disabled={busy || attachment.isDefault}
+                                        title={attachment.isDefault ? 'Varsayılan dosya seçili' : 'Varsayılan seç'}
+                                        aria-label={attachment.isDefault ? 'Varsayılan dosya seçili' : 'Varsayılan seç'}
+                                        onClick={() => chooseDefault(attachment.id)}
+                                    >
+                                        Varsayılan seç
+                                    </ActionButton>
+                                )}
+                                {canUpdate && isImageContentType(attachment.contentType) && (
+                                    <ActionButton
+                                        action="edit"
+                                        icon="image"
+                                        iconOnly
+                                        variant="secondary"
+                                        disabled={busy || attachment.isDefaultIcon}
+                                        title={attachment.isDefaultIcon ? 'Ana liste simgesi seçili' : 'Varsayılan ikon yap'}
+                                        aria-label={attachment.isDefaultIcon ? 'Ana liste simgesi seçili' : 'Varsayılan ikon yap'}
+                                        onClick={() => chooseDefaultIcon(attachment.id)}
+                                    >
+                                        Varsayılan ikon yap
+                                    </ActionButton>
+                                )}
                                 {canDelete && <ActionButton action={onSaveRef && pendingDeleteIds.includes(attachment.id) ? 'cancel' : 'delete'} variant="secondary" disabled={busy} onClick={() => deleteAttachment(attachment.id)}>{onSaveRef && pendingDeleteIds.includes(attachment.id) ? 'Silme işlemini geri al' : 'Sil'}</ActionButton>}
                             </li>
                         ))}
@@ -411,7 +486,11 @@ function EntityAttachments({ entityType, entityId, permissionModule, embedded = 
                                 <span style={{ flex: '1 1 200px', overflowWrap: 'anywhere', fontSize: '13px' }}>
                                     {upload.file.name}
                                     <small style={{ display: 'block', color: '#64748b', fontSize: '12px' }}>{formatFileSize(upload.file.size)}</small>
-                                    <strong style={{ display: 'block', color: '#1d4ed8', fontSize: '12px' }}>Kaydedince eklenecek{upload.isDefault ? ' · Varsayılan' : ''}</strong>
+                                    <strong style={{ display: 'block', color: '#1d4ed8', fontSize: '12px' }}>
+                                        Kaydedince eklenecek
+                                        {upload.isDefault && ' · Varsayılan dosya'}
+                                        {upload.isDefaultIcon && ' · Ana liste simgesi'}
+                                    </strong>
                                 </span>
                                 <ActionButton action="cancel" variant="secondary" disabled={busy} onClick={() => removePendingUpload(upload.id)}>Ekleme işlemini geri al</ActionButton>
                             </li>
@@ -420,14 +499,21 @@ function EntityAttachments({ entityType, entityId, permissionModule, embedded = 
                 )}
                 {canUpdate && (
                     <div style={{ display: 'grid', gap: '9px', paddingTop: '10px', borderTop: '1px solid #e2e8f0' }}>
+                        <div style={{ fontSize: '12px', color: '#64748b' }}>Varsayılan dosya ile ana liste ikonu birbirinden bağımsızdır. Yalnızca resimler ana liste ikonu olabilir. Resimler kare simgeye çevrilir.</div>
                         <label style={{ display: 'grid', gap: '6px', fontSize: '13px', fontWeight: 600 }}>
                             Dosya seç
-                            <input ref={fileInputRef} type="file" accept={FILE_ACCEPT} onChange={(event) => setFile(event.target.files?.[0] || null)} />
+                            <input ref={fileInputRef} type="file" accept={FILE_ACCEPT} disabled={busy} onChange={selectFile} />
                         </label>
                         <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px' }}>
                             <input type="checkbox" checked={makeDefault} onChange={(event) => setMakeDefault(event.target.checked)} />
                             Varsayılan dosya olarak ayarla
                         </label>
+                        {isImageContentType(file?.type) && (
+                            <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px' }}>
+                                <input type="checkbox" checked={makeDefaultIcon} onChange={(event) => setMakeDefaultIcon(event.target.checked)} />
+                                Ana listede ikon olarak kullan
+                            </label>
+                        )}
                         <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
                             <ActionButton action="add" variant="secondary" disabled={!file || busy} onClick={upload}>{busy ? 'İşleniyor…' : onSaveRef ? 'Dosya Ekle' : 'Dosya Yükle'}</ActionButton>
                         </div>

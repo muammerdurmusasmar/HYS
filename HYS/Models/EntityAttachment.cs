@@ -19,5 +19,6 @@ public sealed class EntityAttachment
 
     public byte[] Content { get; set; } = [];
     public bool IsDefault { get; set; }
+    public bool IsDefaultIcon { get; set; }
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
 }

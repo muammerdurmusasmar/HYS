@@ -603,6 +603,9 @@ namespace HYS.Migrations
                     b.Property<bool>("IsDefault")
                         .HasColumnType("bit");
 
+                    b.Property<bool>("IsDefaultIcon")
+                        .HasColumnType("bit");
+
                     b.Property<int>("OwnerId")
                         .HasColumnType("int");
 
@@ -616,6 +619,10 @@ namespace HYS.Migrations
                     b.HasIndex("OwnerType", "OwnerId", "IsDefault")
                         .IsUnique()
                         .HasFilter("[IsDefault] = 1");
+
+                    b.HasIndex("OwnerType", "OwnerId", "IsDefaultIcon")
+                        .IsUnique()
+                        .HasFilter("[IsDefaultIcon] = 1");
 
                     b.ToTable("EntityAttachments");
                 });
@@ -1333,6 +1340,14 @@ namespace HYS.Migrations
                         .HasColumnType("nvarchar(100)");
 
                     b.Property<string>("SpecialCode10")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("SpecialCode11")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("SpecialCode12")
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 

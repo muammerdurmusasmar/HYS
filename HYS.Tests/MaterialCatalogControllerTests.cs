@@ -187,6 +187,8 @@ public sealed class MaterialCatalogControllerTests
                 SpecialCode8 TEXT NULL,
                 SpecialCode9 TEXT NULL,
                 SpecialCode10 TEXT NULL,
+                SpecialCode11 TEXT NULL,
+                SpecialCode12 TEXT NULL,
                 MinimumStockLevel TEXT NOT NULL,
                 IsActive INTEGER NOT NULL,
                 IsDefault INTEGER NOT NULL,

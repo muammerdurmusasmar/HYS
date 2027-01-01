@@ -41,30 +41,44 @@ test('item form loads and persists material classifications with dependent selec
     }
 
     assert.match(page, /label: 'Üretici Kodu'/);
-    assert.match(page, /Array\.from\(\{ length: 10 \}/);
+    assert.match(page, /Array\.from\(\{ length: 12 \}/);
     assert.match(page, /label: `Özel Kod \$\{index \+ 1\}`/);
     assert.match(page, /category: 'Tür'/);
     assert.match(page, /materialCategory: 'Kategori'/);
-    const formFieldOrder = [
-        '>Tür</label>',
-        '>Kategori</label>',
-        '>Kapsam</label>',
-        '>Grup</label>',
-        '>Alt Grup</label>',
-        '>Kritik Stok Sınırı</label>',
-        '>Özel Kodlar</strong>',
-        'value={formData.materialSpecialCodeId}',
-    ].map((label) => page.indexOf(label));
-    assert.ok(formFieldOrder.every((position) => position >= 0));
-    assert.deepEqual(formFieldOrder, [...formFieldOrder].sort((a, b) => a - b));
-    const specialCodesSection = page.slice(page.indexOf('>Özel Kodlar</strong>'), page.indexOf('>Veri Kaynağı (Parametrik)</label>'));
-    assert.ok(specialCodesSection.indexOf('value={formData.materialSpecialCodeId}') < specialCodesSection.indexOf('SPECIAL_CODE_FIELDS.slice(0, 1)'));
-    assert.ok(specialCodesSection.indexOf('SPECIAL_CODE_FIELDS.slice(0, 1)') < specialCodesSection.indexOf('SPECIAL_CODE_FIELDS.slice(1)'));
+    const detailsPanel = page.slice(page.indexOf('id="item-editor-panel-details"'), page.indexOf('id="item-editor-panel-recipe"'));
+    assert.doesNotMatch(detailsPanel, /Varsayılan Malzeme/);
+    const activePosition = detailsPanel.indexOf('Aktif');
+    const codePosition = detailsPanel.indexOf('Malzeme Kodu *');
+    const specialCodePosition = detailsPanel.indexOf('value={formData.materialSpecialCodeId}');
+    assert.ok(activePosition >= 0 && activePosition < codePosition);
+    assert.ok(specialCodePosition > detailsPanel.indexOf('Dış Sistem Referans Kodu'));
+    assert.ok(specialCodePosition < detailsPanel.indexOf('SPECIAL_CODE_FIELDS.slice(0, 4)'));
+    assert.ok(detailsPanel.indexOf('SPECIAL_CODE_FIELDS.slice(0, 4)') < detailsPanel.indexOf('SPECIAL_CODE_FIELDS.slice(4, 8)'));
+    assert.ok(detailsPanel.indexOf('SPECIAL_CODE_FIELDS.slice(4, 8)') < detailsPanel.indexOf('SPECIAL_CODE_FIELDS.slice(8, 12)'));
+    assert.match(detailsPanel, /gridTemplateColumns: 'repeat\(4, minmax\(0, 1fr\)\)'/);
     assert.match(page, /maxLength=\{100\}/);
     assert.match(page, />Malzeme Kodu \*<\/label>[\s\S]*>Üretici Kodu<\/label>[\s\S]*>Malzeme Adı \*<\/label>[\s\S]*>Birim \*<\/label>/);
     assert.match(page, /\.\.\.CUSTOM_ITEM_CODE_FIELDS\.map\(\(\{ key \}\) => key\)/);
-    for (const field of ['ManufacturerCode', ...Array.from({ length: 10 }, (_, index) => `SpecialCode${index + 1}`)]) {
+    for (const field of ['ManufacturerCode', ...Array.from({ length: 12 }, (_, index) => `SpecialCode${index + 1}`)]) {
         assert.match(controller, new RegExp(`item\\.${field}`));
         assert.match(controller, new RegExp(`existing\\.${field} = updatedItem\\.${field}`));
+    }
+});
+
+test('default attachment image icons are shared across definition lists', async () => {
+    const component = await readFile(new URL('../components/DefaultAttachmentIcon.jsx', import.meta.url), 'utf8');
+    assert.match(component, /width: '1cm'/);
+    assert.match(component, /height: '1cm'/);
+
+    for (const [pageName, ownerType] of [
+        ['ItemsPage.jsx', 'item'],
+        ['WarehousesPage.jsx', 'w'],
+        ['CurrentsPage.jsx', 'current'],
+        ['FixedAssetsPage.jsx', 'asset'],
+        ['PersonnelPage.jsx', 'person'],
+    ]) {
+        const page = await readFile(new URL(`./${pageName}`, import.meta.url), 'utf8');
+        assert.match(page, /import DefaultAttachmentIcon from '\.\.\/components\/DefaultAttachmentIcon'/);
+        assert.ok(page.includes(`${ownerType}.defaultImageDataUrl`), `${pageName} renders its default image`);
     }
 });

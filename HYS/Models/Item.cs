@@ -44,6 +44,10 @@ namespace HYS.Models
         public string? SpecialCode9 { get; set; }
         [MaxLength(100)]
         public string? SpecialCode10 { get; set; }
+        [MaxLength(100)]
+        public string? SpecialCode11 { get; set; }
+        [MaxLength(100)]
+        public string? SpecialCode12 { get; set; }
 
         [Column(TypeName = "decimal(18,2)")]
         public decimal MinimumStockLevel { get; set; } = 0;     // Kritik stok sınırı (İleride AI uyarısı için)

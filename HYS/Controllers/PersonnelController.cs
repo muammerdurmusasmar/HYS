@@ -1,5 +1,6 @@
 using HYS.Data;
 using HYS.Models;
+using HYS.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -22,7 +23,15 @@ public sealed class PersonnelController(AppDbContext db) : ControllerBase
             .OrderBy(person => person.Name)
             .ThenBy(person => person.Id)
             .ToListAsync(cancellationToken);
-        return Ok(people.Select(person => ToDto(person, canReadIdentity, canReadCompensation)));
+        var defaultImages = await EntityAttachmentIcons.GetDefaultImagesAsync(
+            db,
+            "personnel",
+            people.Select(person => person.Id).ToArray(),
+            cancellationToken);
+        return Ok(people.Select(person => ToDto(person, canReadIdentity, canReadCompensation) with
+        {
+            DefaultImageDataUrl = defaultImages.GetValueOrDefault(person.Id),
+        }));
     }
 
     [HttpPost]
@@ -234,4 +243,5 @@ public sealed record PersonnelDto(
     decimal? GrossDailyPay,
     decimal? NetMonthlySalary,
     decimal? NetDailyPay,
-    bool IsActive);
+    bool IsActive,
+    string? DefaultImageDataUrl = null);

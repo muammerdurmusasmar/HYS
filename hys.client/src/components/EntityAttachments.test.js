@@ -38,6 +38,14 @@ test('record attachments are managed inside each edit form and viewed from the l
     assert.match(component, /const formatFileSize = \(bytes\) =>/);
     assert.match(component, /formatFileSize\(attachment\.fileSize\)/);
     assert.match(component, /formatFileSize\(upload\.file\.size\)/);
+    assert.match(component, /Ana listede ikon olarak kullan/);
+    assert.match(component, /Varsayılan ikon yap/);
+    assert.match(component, /icon="star"[\s\S]*title=\{attachment\.isDefault \? 'Varsayılan dosya seçili' : 'Varsayılan seç'\}/);
+    assert.match(component, /icon="image"[\s\S]*title=\{attachment\.isDefaultIcon \? 'Ana liste simgesi seçili' : 'Varsayılan ikon yap'\}/);
+    assert.match(component, /apiFetch\(`\$\{entityUrl\}\/\$\{attachmentId\}\/default-icon`, \{ method: 'PUT' \}\)/);
+    assert.match(component, /body\.append\('isDefaultIcon', String\(makeDefaultIcon\)\)/);
+    assert.match(component, /attachment\.isDefaultIcon && <strong/);
+    assert.match(component, /Resimler kare simgeye çevrilir/);
     assert.match(component, /const downloadAttachment = async \(attachment\) =>/);
     assert.match(component, /action="download"[\s\S]*iconOnly[\s\S]*title="İndir"/);
     assert.match(component, /İndir: \$\{attachment\.fileName\}/);
