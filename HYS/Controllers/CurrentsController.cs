@@ -428,36 +428,36 @@ public sealed class CurrentsController(AppDbContext db) : ControllerBase
 }
 
 public sealed record SaveCurrentAccountRequest(
-    [property: Required, MaxLength(40)]
+    [param: Required, MaxLength(40)]
     string? Code,
-    [property: Required, MaxLength(150)]
+    [param: Required, MaxLength(150)]
     string? Name,
     int? TypeId,
     int? CategoryId,
     int? PaymentMethodId,
     int? PaymentTermId,
-    [property: MaxLength(30)]
+    [param: MaxLength(30)]
     string? TaxNumber,
-    [property: MaxLength(100)]
+    [param: MaxLength(100)]
     string? TaxOffice,
-    [property: MaxLength(40)]
+    [param: MaxLength(40)]
     string? Phone1,
-    [property: MaxLength(40)]
+    [param: MaxLength(40)]
     string? Phone2,
-    [property: MaxLength(40)]
+    [param: MaxLength(40)]
     string? FaxNumber,
-    [property: EmailAddress, MaxLength(254)]
+    [param: EmailAddress, MaxLength(254)]
     string? Email,
-    [property: MaxLength(500)]
+    [param: MaxLength(500)]
     string? Address,
-    [property: MaxLength(100)]
+    [param: MaxLength(100)]
     string? Country,
     int? CountryId,
-    [property: MaxLength(100)]
+    [param: MaxLength(100)]
     string? City,
-    [property: MaxLength(100)]
+    [param: MaxLength(100)]
     string? District,
-    [property: MaxLength(150)]
+    [param: MaxLength(150)]
     string? ResponsibleName,
     bool IsActive,
     int? ActivityId = null,
@@ -466,13 +466,13 @@ public sealed record SaveCurrentAccountRequest(
 public sealed record SaveCurrentBankAccountRequest(
     int? Id,
     int? BankDefinitionId,
-    [property: MaxLength(150)]
+    [param: MaxLength(150)]
     string? BranchName,
-    [property: MaxLength(50)]
+    [param: MaxLength(50)]
     string? AccountNumber,
-    [property: MaxLength(34)]
+    [param: MaxLength(34)]
     string? Iban,
-    [property: MaxLength(3)]
+    [param: MaxLength(3)]
     string? CurrencyCode,
     bool IsDefault);
 

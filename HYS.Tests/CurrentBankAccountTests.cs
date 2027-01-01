@@ -1,6 +1,7 @@
 using HYS.Controllers;
 using HYS.Data;
 using HYS.Models;
+using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -11,6 +12,23 @@ namespace HYS.Tests;
 [TestClass]
 public sealed class CurrentBankAccountTests
 {
+    [TestMethod]
+    public void CurrentAccountValidationAttributesBelongToRecordParameters()
+    {
+        var codeParameter = typeof(SaveCurrentAccountRequest)
+            .GetConstructors()
+            .Single()
+            .GetParameters()
+            .Single(parameter => parameter.Name == nameof(SaveCurrentAccountRequest.Code));
+
+        Assert.IsTrue(codeParameter.IsDefined(typeof(RequiredAttribute), inherit: false));
+        Assert.IsTrue(codeParameter.IsDefined(typeof(MaxLengthAttribute), inherit: false));
+        Assert.IsFalse(typeof(SaveCurrentAccountRequest)
+            .GetProperty(nameof(SaveCurrentAccountRequest.Code))!
+            .IsDefined(typeof(RequiredAttribute), inherit: false));
+        Assert.IsNull(typeof(SaveCurrentAccountRequest).GetProperty("Section"));
+    }
+
     [TestMethod]
     public async Task CurrentBankAccountsCanBeSavedUpdatedAndHaveOneDefault()
     {
