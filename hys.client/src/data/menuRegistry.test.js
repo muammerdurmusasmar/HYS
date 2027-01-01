@@ -58,6 +58,20 @@ test('Menu layout preference resolves top and side modes', () => {
     assert.equal(resolveMenuLayout(null), 'top');
 });
 
+test('Main menu modules follow the requested order', () => {
+    assert.deepEqual(
+        MENU_TREE.slice(0, 6).map((group) => group.label),
+        [
+            'Malzeme Yönetimi',
+            'Bakım Yönetimi',
+            'Varlık Yönetimi',
+            'Finans Yönetimi',
+            'Demirbaş & Zimmet',
+            'Personel Yönetimi',
+        ]
+    );
+});
+
 test('Malzeme definitions expose implemented list screens and keep reports planned', () => {
     const malzeme = MENU_TREE.find((group) => group.key === 'malzeme');
     const reports = malzeme.children.find((child) => child.key === 'malzeme-raporlar');

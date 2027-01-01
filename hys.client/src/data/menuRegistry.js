@@ -73,6 +73,8 @@ export const HOME_SCREEN = {
     aliases: ['ana ekran', 'başa dön'],
 };
 
+const MAIN_MENU_ORDER = ['malzeme', 'maintenance', 'varlik', 'finance', 'demirbas', 'personnel'];
+
 export const MENU_TREE = [
     {
         key: 'malzeme',
@@ -213,7 +215,14 @@ export const MENU_TREE = [
             },
         ],
     },
-];
+].sort((left, right) => {
+    const leftIndex = MAIN_MENU_ORDER.indexOf(left.key);
+    const rightIndex = MAIN_MENU_ORDER.indexOf(right.key);
+    if (leftIndex === -1 && rightIndex === -1) return 0;
+    if (leftIndex === -1) return 1;
+    if (rightIndex === -1) return -1;
+    return leftIndex - rightIndex;
+});
 
 const collectScreens = (nodes, result = []) => {
     for (const node of nodes) {
