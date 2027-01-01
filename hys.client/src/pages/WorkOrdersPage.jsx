@@ -879,7 +879,6 @@ function WorkOrdersPage() {
                                     <span style={{ fontSize: '12px', color: '#64748b' }}>Malzeme stok hareketi {selectedOrder.materialIssueTiming === 'on-save' ? 'satır kaydedildiğinde' : 'iş emri kapatıldığında'} oluşur.</span>
                                 )}
                             </div>
-                            <ActionButton action="cancel" variant="secondary" onClick={() => setIsDetailsOpen(false)}>Kapat</ActionButton>
                         </div>
                         <div role="tablist" aria-label="İş emri düzenleme sekmeleri" style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '16px', borderBottom: '1px solid #e2e8f0' }}>
                             {[

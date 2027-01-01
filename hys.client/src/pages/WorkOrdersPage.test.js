@@ -10,6 +10,7 @@ test('work-order details expose materials, services, and personnel', () => {
     assert.match(source, /services/);
     assert.match(source, /role="tablist" aria-label="İş emri düzenleme sekmeleri"/);
     assert.match(source, /\['main', 'Ana Veriler'\][\s\S]*\['materials', 'Malzemeler'\][\s\S]*\['services', 'Hizmetler'\][\s\S]*\['personnel', 'Personel'\]/);
+    assert.doesNotMatch(source, /ActionButton action="cancel" variant="secondary" onClick=\{\(\) => setIsDetailsOpen\(false\)\}>Kapat/);
     assert.match(source, /orderMaterials\.map\(\(line\) => editingMaterialId === line\.id \?/);
     assert.match(source, /orderServices\.map\(\(line\) => editingServiceId === line\.id \?/);
     assert.match(source, /orderPersonnel\.map\(\(line\) => editingPersonnelId === line\.id \?/);
