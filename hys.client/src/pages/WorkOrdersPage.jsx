@@ -129,10 +129,8 @@ function WorkOrdersPage() {
     const [isFilterView, setIsFilterView] = useState(false);
     const [editingId, setEditingId] = useState(null);
     const [formData, setFormData] = useState(emptyForm);
-    const [materialIssuePolicy, setMaterialIssuePolicy] = useState('');
-    const [policyError, setPolicyError] = useState('');
-    const [policyLoaded, setPolicyLoaded] = useState(false);
     const [isDetailsOpen, setIsDetailsOpen] = useState(false);
+    const [isEditingDetails, setIsEditingDetails] = useState(false);
     const [detailTab, setDetailTab] = useState('materials');
     const [detailError, setDetailError] = useState('');
     const [detailLoading, setDetailLoading] = useState(false);
@@ -155,7 +153,6 @@ function WorkOrdersPage() {
     const canUpdate = hasPermission('work-orders.update');
     const canViewCosts = hasPermission('work-orders.cost.read');
     const canManageMaterials = hasPermission('work-orders.material-issue');
-    const canManageIssuePolicy = hasPermission('work-orders.material-issue-policy.manage');
     const statuses = lookups.definitions
         .filter((definition) => definition.kind === 'status' && definition.isActive !== false)
         .sort((left, right) => {
@@ -168,18 +165,13 @@ function WorkOrdersPage() {
     const applyLoadedData = useCallback((result) => {
         setOrders(result.orders);
         setLookups(result.lookups);
-        if (canManageIssuePolicy) {
-            setPolicyError(result.policyError);
-            setPolicyLoaded(Boolean(result.materialIssuePolicy));
-            if (result.materialIssuePolicy) setMaterialIssuePolicy(result.materialIssuePolicy.timing);
-        }
-    }, [canManageIssuePolicy]);
+    }, []);
 
     useEffect(() => {
         let cancelled = false;
         const load = async () => {
             try {
-                const result = await fetchWorkOrderData(apiFetch, API_URL, getErrorMessage, canManageIssuePolicy);
+                const result = await fetchWorkOrderData(apiFetch, API_URL, getErrorMessage, false);
                 if (!cancelled) applyLoadedData(result);
             } catch (loadError) {
                 if (!cancelled) setError(`İş emirleri yüklenemedi: ${loadError.message}`);
@@ -189,13 +181,13 @@ function WorkOrdersPage() {
         };
         load();
         return () => { cancelled = true; };
-    }, [applyLoadedData, canManageIssuePolicy]);
+    }, [applyLoadedData]);
 
     const refresh = async () => {
         setLoading(true);
         setError('');
         try {
-            const result = await fetchWorkOrderData(apiFetch, API_URL, getErrorMessage, canManageIssuePolicy);
+            const result = await fetchWorkOrderData(apiFetch, API_URL, getErrorMessage, false);
             applyLoadedData(result);
         } catch (loadError) {
             setError(`İş emirleri yüklenemedi: ${loadError.message}`);
@@ -269,6 +261,7 @@ function WorkOrdersPage() {
             })(),
             requestedAtUtc: todayDateInput(),
         });
+        setIsEditingDetails(false);
         setIsModalOpen(true);
         try {
             const [itemsResponse, warehousesResponse] = await Promise.all([
@@ -303,7 +296,11 @@ function WorkOrdersPage() {
             plannedStartAtUtc: asDateInput(order.plannedStartAtUtc),
             plannedEndAtUtc: asDateInput(order.plannedEndAtUtc),
         });
-        setIsModalOpen(true);
+        setSelectedId(order.id);
+        setIsEditingDetails(true);
+        setDetailError('');
+        setDetailTab('main');
+        setIsDetailsOpen(true);
     };
 
     const save = async (event) => {
@@ -356,7 +353,12 @@ function WorkOrdersPage() {
                 return next.sort((left, right) => new Date(right.requestedAtUtc) - new Date(left.requestedAtUtc));
             });
             setSelectedId(saved.id);
-            setIsModalOpen(false);
+            if (isEdit) {
+                setIsDetailsOpen(false);
+                setIsEditingDetails(false);
+            } else {
+                setIsModalOpen(false);
+            }
             if (!isEdit) await refresh();
         } catch (saveError) {
             setError(saveError.message);
@@ -438,6 +440,7 @@ function WorkOrdersPage() {
     const openDetails = async (order) => {
         if (!order) return;
         setSelectedId(order.id);
+        setIsEditingDetails(false);
         setDetailTab('materials');
         setMaterialForm(emptyMaterialForm);
         setPersonnelForm(emptyPersonnelForm);
@@ -456,7 +459,7 @@ function WorkOrdersPage() {
         setEditingMaterialId(null);
         setEditingPersonnelId(null);
         setEditingServiceId(null);
-        if (selectedOrder) await loadOrderDetails(selectedOrder.id, tab);
+        if (tab !== 'main' && selectedOrder) await loadOrderDetails(selectedOrder.id, tab);
     };
     const saveMaterialLine = async (event) => {
         event.preventDefault();
@@ -564,24 +567,6 @@ function WorkOrdersPage() {
             setDetailError(deleteError.message);
         }
     };
-    const changeMaterialIssuePolicy = async (timing) => {
-        try {
-            const response = await apiFetch(`${API_URL}/material-issue-policy`, {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ timing }),
-            });
-            if (!response.ok) throw new Error(await getErrorMessage(response, 'Stok düşüm ayarı kaydedilemedi.'));
-            const saved = await response.json();
-            setMaterialIssuePolicy(saved.timing);
-            setPolicyError('');
-            setPolicyLoaded(true);
-            setError('');
-        } catch (policyError) {
-            setPolicyError(policyError.message);
-        }
-    };
-
     if (isFilterView) {
         return (
             <PageFilterView
@@ -677,28 +662,6 @@ function WorkOrdersPage() {
                         >
                             Malzemeler / Hizmetler / Personel
                         </ActionButton>
-                        {canManageIssuePolicy && (
-                            <>
-                                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', fontSize: '13px' }}>
-                                    Yeni iş emirlerinde stok düşümü
-                                    <select
-                                        value={materialIssuePolicy}
-                                        disabled={!policyLoaded}
-                                        onChange={(event) => changeMaterialIssuePolicy(event.target.value)}
-                                        style={fieldStyle}
-                                    >
-                                        {!policyLoaded && <option value="">Ayar yüklenemedi</option>}
-                                        <option value="on-save">Malzeme kaydedilince</option>
-                                        <option value="on-close">İş emri kapatılınca</option>
-                                    </select>
-                                </label>
-                                {policyError && (
-                                    <span role="status" style={{ color: '#92400e', fontSize: '12px' }}>
-                                        Stok düşüm ayarı: {policyError}
-                                    </span>
-                                )}
-                            </>
-                        )}
                         <ExcelExportButton
                             permissionModule="work-orders"
                             rows={sortedRows}
@@ -977,18 +940,76 @@ function WorkOrdersPage() {
                     <div style={{ width: 'min(1050px, 96vw)', maxHeight: '94vh', overflowY: 'auto', padding: '24px', borderRadius: '12px', backgroundColor: '#ffffff', color: '#1e293b', boxShadow: '0 12px 32px rgba(0,0,0,0.2)' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start', gap: '12px', borderBottom: '1px solid #e2e8f0', paddingBottom: '12px' }}>
                             <div>
-                                <h2 style={{ margin: 0, fontSize: '18px' }}>{selectedOrder.number} - {selectedOrder.title}</h2>
-                                <span style={{ fontSize: '12px', color: '#64748b' }}>Malzeme stok hareketi {selectedOrder.materialIssueTiming === 'on-save' ? 'satır kaydedildiğinde' : 'iş emri kapatıldığında'} oluşur.</span>
+                                <h2 style={{ margin: 0, fontSize: '18px' }}>
+                                    {isEditingDetails ? `İş Emri Düzenle (${selectedOrder.number})` : `${selectedOrder.number} - ${selectedOrder.title}`}
+                                </h2>
+                                {detailTab !== 'main' && (
+                                    <span style={{ fontSize: '12px', color: '#64748b' }}>Malzeme stok hareketi {selectedOrder.materialIssueTiming === 'on-save' ? 'satır kaydedildiğinde' : 'iş emri kapatıldığında'} oluşur.</span>
+                                )}
                             </div>
-                            <ActionButton action="cancel" variant="secondary" onClick={() => setIsDetailsOpen(false)}>Kapat</ActionButton>
+                            <ActionButton action="cancel" variant="secondary" onClick={() => { setIsDetailsOpen(false); setIsEditingDetails(false); }}>Kapat</ActionButton>
                         </div>
                         <div role="tablist" aria-label="İş emri detayları" style={{ display: 'flex', gap: '8px', margin: '14px 0' }}>
-                            <button type="button" role="tab" aria-selected={detailTab === 'materials'} onClick={() => switchDetailTab('materials')} style={tabButtonStyle(detailTab === 'materials')}>Kullanılan Malzemeler</button>
+                            {isEditingDetails && (
+                                <button type="button" role="tab" aria-selected={detailTab === 'main'} onClick={() => switchDetailTab('main')} style={tabButtonStyle(detailTab === 'main')}>Ana Veriler</button>
+                            )}
+                            <button type="button" role="tab" aria-selected={detailTab === 'materials'} onClick={() => switchDetailTab('materials')} style={tabButtonStyle(detailTab === 'materials')}>Malzemeler</button>
                             <button type="button" role="tab" aria-selected={detailTab === 'services'} onClick={() => switchDetailTab('services')} style={tabButtonStyle(detailTab === 'services')}>Hizmetler</button>
-                            <button type="button" role="tab" aria-selected={detailTab === 'personnel'} onClick={() => switchDetailTab('personnel')} style={tabButtonStyle(detailTab === 'personnel')}>Çalışan Personel</button>
+                            <button type="button" role="tab" aria-selected={detailTab === 'personnel'} onClick={() => switchDetailTab('personnel')} style={tabButtonStyle(detailTab === 'personnel')}>Personel</button>
                         </div>
                         {detailError && <div role="alert" style={{ padding: '10px', marginBottom: '12px', borderRadius: '7px', background: '#fee2e2', color: '#991b1b' }}>{detailError}</div>}
-                        {detailLoading ? <p>Detaylar yükleniyor...</p> : detailTab === 'materials' ? (
+                        {isEditingDetails && detailTab === 'main' ? (
+                            <form onSubmit={save} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: '12px' }}>
+                                <label style={{ gridColumn: '1 / -1', fontSize: '13px', fontWeight: 600 }}>
+                                    Konu *
+                                    <input required maxLength={150} value={formData.title} onChange={(event) => updateForm('title', event.target.value)} style={fieldStyle} />
+                                </label>
+                                <SelectField label="Durum *" required value={formData.statusId} onChange={(value) => updateForm('statusId', value)} options={statuses} />
+                                <SelectField label="Öncelik" value={formData.priorityId} onChange={(value) => updateForm('priorityId', value)} options={definitionsOf('priority')} />
+                                <SelectField label="İş Emri Türü" value={formData.typeId} onChange={(value) => updateForm('typeId', value)} options={definitionsOf('type')} />
+                                <SelectField label="İş Tipi" value={formData.workTypeId} onChange={(value) => updateForm('workTypeId', value)} options={definitionsOf('work-type')} />
+                                <SelectField label="Bekleme Nedeni" value={formData.waitingReasonId} onChange={(value) => updateForm('waitingReasonId', value)} options={definitionsOf('waiting-reason')} />
+                                <SelectField label="Varlık" value={formData.assetId} onChange={(value) => updateForm('assetId', value)} options={lookups.assets.map((asset) => ({ id: asset.id, name: `${asset.code} - ${asset.name}${asset.plateNumber ? ` (${asset.plateNumber})` : ''}` }))} />
+                                {selectedAsset && (
+                                    <div style={{ gridColumn: '1 / -1', padding: '12px', border: '1px solid #cbd5e1', borderRadius: '8px', backgroundColor: '#f8fafc' }}>
+                                        <strong style={{ display: 'block', marginBottom: '8px', fontSize: '13px' }}>Varlık Bilgileri</strong>
+                                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '8px 14px', fontSize: '12px', color: '#475569' }}>
+                                            {[
+                                                ['Kategori', selectedAsset.category],
+                                                ['Marka / Model', [selectedAsset.brand, selectedAsset.model].filter(Boolean).join(' / ')],
+                                                ['Kapı / Plaka No', selectedAsset.plateNumber],
+                                                ['Şase No', selectedAsset.chassisNumber],
+                                                ['Motor No', selectedAsset.engineNumber],
+                                                ['Seri No', selectedAsset.serialNumber],
+                                                ['Renk', selectedAsset.color],
+                                                ['Araç Sahibi', selectedAsset.ownerName],
+                                                ['Sorumlu', selectedAsset.responsibleName],
+                                                ['Telefon', selectedAsset.responsiblePhone],
+                                            ].filter(([, value]) => value).map(([label, value]) => (
+                                                <div key={label}><span style={{ color: '#64748b' }}>{label}: </span><strong>{value}</strong></div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
+                                <DateField label="Talep Tarihi *" required value={formData.requestedAtUtc} onChange={(value) => updateForm('requestedAtUtc', value)} />
+                                <DateField label="Planlanan Başlangıç" value={formData.plannedStartAtUtc} onChange={(value) => updateForm('plannedStartAtUtc', value)} />
+                                <DateField label="Planlanan Bitiş" value={formData.plannedEndAtUtc} onChange={(value) => updateForm('plannedEndAtUtc', value)} />
+                                <label style={{ gridColumn: '1 / -1', fontSize: '13px', fontWeight: 600 }}>
+                                    Açıklama
+                                    <textarea maxLength={2000} rows={4} value={formData.description} onChange={(event) => updateForm('description', event.target.value)} style={{ ...fieldStyle, resize: 'vertical' }} />
+                                </label>
+                                {canViewCosts && (
+                                    <div style={{ gridColumn: '1 / -1', padding: '10px', borderRadius: '7px', backgroundColor: '#eff6ff', color: '#1e40af', fontSize: '13px' }}>
+                                        Maliyet alanı bu izne bağlıdır; hesaplama malzeme ve işçilik bağlantıları tamamlandığında etkinleşecektir.
+                                    </div>
+                                )}
+                                {error && <div role="alert" style={{ gridColumn: '1 / -1', padding: '10px' }}>{error}</div>}
+                                <div style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+                                    <ActionButton action="cancel" variant="secondary" onClick={() => { setIsDetailsOpen(false); setIsEditingDetails(false); }}>İptal</ActionButton>
+                                    <button type="submit" style={{ padding: '9px 18px', border: 0, borderRadius: '6px', backgroundColor: '#2563eb', color: '#ffffff', fontWeight: 600, cursor: 'pointer' }}>Kaydet</button>
+                                </div>
+                            </form>
+                        ) : detailLoading ? <p>Detaylar yükleniyor...</p> : detailTab === 'materials' ? (
                             <>
                                 {canManageMaterials && (
                                     <form onSubmit={saveMaterialLine} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '10px', marginBottom: '16px', padding: '12px', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '8px' }}>

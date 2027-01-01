@@ -4,10 +4,24 @@ import fs from 'node:fs';
 
 test('work-order details expose materials, services, and personnel', () => {
     const source = fs.readFileSync(new URL('./WorkOrdersPage.jsx', import.meta.url), 'utf8');
-    assert.match(source, /Kullanılan Malzemeler/);
+    assert.match(source, /Malzemeler/);
     assert.match(source, /Hizmetler/);
-    assert.match(source, /Çalışan Personel/);
+    assert.match(source, /Personel/);
     assert.match(source, /services/);
+});
+
+test('work-order editor puts main data before materials, services, and personnel tabs', () => {
+    const source = fs.readFileSync(new URL('./WorkOrdersPage.jsx', import.meta.url), 'utf8');
+    const tabList = source.slice(source.indexOf('aria-label="İş emri detayları"'));
+    const tabPositions = ['Ana Veriler', 'Malzemeler', 'Hizmetler', 'Personel']
+        .map((label) => tabList.indexOf(`>${label}</button>`));
+
+    assert.ok(tabPositions.every((position) => position >= 0));
+    assert.deepEqual(tabPositions, [...tabPositions].sort((left, right) => left - right));
+    assert.doesNotMatch(source, /Yeni iş emirlerinde stok düşümü/);
+
+    const permissionCatalog = fs.readFileSync(new URL('../../../HYS/PermissionCatalog.cs', import.meta.url), 'utf8');
+    assert.match(permissionCatalog, /work-orders\.material-issue-policy\.manage/);
 });
 
 test('new work-order form defaults to the first active status', () => {
