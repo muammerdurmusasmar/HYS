@@ -64,7 +64,12 @@ test('finance movement and line footers use labeled global action buttons', asyn
     assert.doesNotMatch(page, /<button[^>]*className="finance-primary"/);
     assert.doesNotMatch(page, /<button[^>]*onClick=\{\(\) => openLineEditor\(\)\}/);
     assert.doesNotMatch(page, /<button[^>]*onClick=\{\(\) => removeLine\(index\)\}/);
-    assert.match(page, /<ActionButton action="cancel" variant="secondary" onClick=\{closeEditor\}>Vazgeç<\/ActionButton>\s*<ActionButton action="save" variant="secondary" type="submit"/);
+    assert.match(page, /<ActiveCancelActions checked=\{form\.isActive\}[\s\S]*onCancel=\{closeEditor\}[\s\S]*cancelLabel="Vazgeç"/);
+    const movementFooters = [...page.matchAll(/<footer className="finance-modal-footer">[\s\S]*?<\/footer>/g)];
+    assert.ok(movementFooters.length > 0);
+    for (const footer of movementFooters) {
+        assert.doesNotMatch(footer[0], /<ActionButton action="cancel" variant="secondary" onClick=\{closeEditor\}/);
+    }
     assert.match(page, /<div className="finance-lines-header">[\s\S]*?<ActionButton action="add" variant="secondary" onClick=\{\(\) => openLineEditor\(\)\}>Satır Ekle/);
     assert.match(page, /<ActionButton action="save" variant="secondary" type="submit"/);
     assert.match(page, /<ActionButton action=\{editingLineIndex === null \? 'add' : 'edit'\} variant="secondary" type="submit">/);

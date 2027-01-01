@@ -21,6 +21,8 @@ import PermissionCatalogPage from './pages/PermissionCatalogPage';
 import AccountSecurityPage from './pages/AccountSecurityPage';
 import AppearanceSettingsPage from './pages/AppearanceSettingsPage';
 import AuditLogsPage from './pages/AuditLogsPage';
+import PageIconSizeContext from './components/PageIconSizeContext';
+import { DEFAULT_PAGE_ICON_SIZES } from './data/pageIconSizes';
 import WorkOrderDefinitionsPage from './pages/WorkOrderDefinitionsPage';
 import MaterialTypesPage from './pages/MaterialTypesPage';
 import MaterialScopesPage from './pages/MaterialScopesPage';
@@ -43,6 +45,7 @@ const SHORTCUTS_URL = 'https://localhost:7027/api/shortcuts';
 const STARTUP_URL = 'https://localhost:7027/api/userpreferences/startup-page';
 const FAVORITES_URL = 'https://localhost:7027/api/userpreferences/favorites';
 const APPEARANCE_URL = 'https://localhost:7027/api/userpreferences/appearance';
+const PAGE_ICON_SIZES_URL = 'https://localhost:7027/api/userpreferences/page-icon-sizes';
 const NAV_MENU_BACKDROP_Z_INDEX = 2290;
 const NAV_MENU_Z_INDEX = 2300;
 const DEFAULT_APPEARANCE = { colorScheme: 'blue', theme: 'light', accentColor: '#2563EB', density: 'comfortable', menuLayout: 'top' };
@@ -88,6 +91,8 @@ const eventToCombo = (e) => {
 function App() {
     const [authStatus, setAuthStatus] = useState({ state: 'checking', user: null });
     const [appearance, setAppearance] = useState(DEFAULT_APPEARANCE);
+    const [pageIconSizes, setPageIconSizes] = useState(DEFAULT_PAGE_ICON_SIZES);
+    const [pageIconSizesError, setPageIconSizesError] = useState('');
     const [activePage, setActivePage] = useState(null);
     const [startupPage, setStartupPage] = useState('');
     const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -230,6 +235,26 @@ function App() {
         return () => {
             if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
         };
+    }, [authStatus.state]);
+
+    useEffect(() => {
+        if (authStatus.state !== 'authenticated') return undefined;
+        let cancelled = false;
+        const loadPageIconSizes = async () => {
+            try {
+                const response = await apiFetch(PAGE_ICON_SIZES_URL);
+                if (!response.ok) throw new Error(await readApiError(response, 'Ana liste ikon boyutları alınamadı.'));
+                const sizes = await response.json();
+                if (!cancelled) {
+                    setPageIconSizes({ ...DEFAULT_PAGE_ICON_SIZES, ...sizes });
+                    setPageIconSizesError('');
+                }
+            } catch (loadError) {
+                if (!cancelled) setPageIconSizesError(loadError.message || 'Ana liste ikon boyutları alınamadı.');
+            }
+        };
+        loadPageIconSizes();
+        return () => { cancelled = true; };
     }, [authStatus.state]);
 
     useEffect(() => {
@@ -598,6 +623,7 @@ function App() {
     if (authStatus.state === 'error') return <AuthPage mode="login" onAuthenticated={handleAuthenticated} />;
 
     return (
+        <PageIconSizeContext.Provider value={pageIconSizes}>
         <div className="hys-app-shell" style={{ width: '100%', minHeight: '100vh', backgroundColor: '#f1f5f9', fontFamily: 'system-ui, -apple-system, sans-serif' }}>
             {/* Üst Çubuk */}
             <header
@@ -1259,6 +1285,7 @@ function App() {
 
             {/* Aktif Sayfa İçeriği */}
             <main className={isAiPanelOpen ? 'hys-page-shell' : undefined}>
+                {pageIconSizesError && <div role="alert" style={{ margin: '12px 24px', padding: 10, borderRadius: 7, background: '#fef2f2', color: '#b91c1c', fontSize: 13 }}>{pageIconSizesError} Varsayılan 1×1 cm ikon boyutu kullanılacak.</div>}
                 {activePage === null && (
                     <div style={{ padding: '64px 32px', textAlign: 'center', color: '#64748b' }}>
                         HYS ERP yükleniyor...
@@ -1412,7 +1439,13 @@ function App() {
                 {activePage === 'user-admin' && <ScreenFrame><UserAdminPage /></ScreenFrame>}
                 {activePage === 'permission-catalog' && <ScreenFrame><PermissionCatalogPage /></ScreenFrame>}
                 {activePage === 'account-security' && hasPermission('account-security.read') && <ScreenFrame><AccountSecurityPage /></ScreenFrame>}
-                {activePage === 'appearance-settings' && <ScreenFrame><AppearanceSettingsPage value={appearance} onChange={setAppearance} /></ScreenFrame>}
+                {activePage === 'appearance-settings' && <ScreenFrame><AppearanceSettingsPage
+                    value={appearance}
+                    onChange={setAppearance}
+                    pageIconSizes={pageIconSizes}
+                    onPageIconSizesChange={(sizes) => { setPageIconSizes(sizes); setPageIconSizesError(''); }}
+                    canManagePageIconSizes={hasPermission('settings.update')}
+                /></ScreenFrame>}
                 {activePage === 'audit-logs' && <ScreenFrame><AuditLogsPage /></ScreenFrame>}
                 {activePage &&
                 !['home', 'help', 'favorites', 'warehouses', 'material-types', 'material-categories', 'material-scopes', 'material-groups', 'material-subgroups', 'material-recipes', 'items', 'stock-movements', 'excel-import', 'integration-params', 'asset-cards', 'fixed-asset-definitions', ...FIXED_ASSET_DEFINITION_SCREENS.map((screen) => screen.id), 'currents', 'current-definitions', ...CURRENT_DEFINITION_SCREENS.map((screen) => screen.id), 'custody', 'contracts', 'progress-billing', 'work-orders', 'personnel', 'finance-movements', 'finance-status-definitions', ...FINANCE_DEFINITION_SCREENS.map((screen) => screen.id), 'ai-assistant', 'user-admin', 'permission-catalog', 'account-security', 'appearance-settings', 'audit-logs'].includes(activePage) &&
@@ -1524,6 +1557,7 @@ function App() {
                 </div>
             )}
         </div>
+        </PageIconSizeContext.Provider>
     );
 }
 

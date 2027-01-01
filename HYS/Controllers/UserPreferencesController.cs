@@ -12,6 +12,17 @@ namespace HYS.Controllers
     [Route("api/[controller]")]
     public class UserPreferencesController : ControllerBase
     {
+        private const string PageIconSizesPreferenceKey = "PAGE_ICON_SIZES";
+        private static readonly IReadOnlyDictionary<string, PageIconSizeDto> DefaultPageIconSizes =
+            new Dictionary<string, PageIconSizeDto>(StringComparer.Ordinal)
+            {
+                ["currents"] = new(1, 1),
+                ["items"] = new(1, 1),
+                ["fixed-assets"] = new(1, 1),
+                ["personnel"] = new(1, 1),
+                ["warehouses"] = new(1, 1),
+            };
+
         private readonly AppDbContext _context;
 
         public UserPreferencesController(AppDbContext context)
@@ -78,6 +89,73 @@ namespace HYS.Controllers
 
             await _context.SaveChangesAsync(cancellationToken);
             return Ok(normalized);
+        }
+
+        [HttpGet("page-icon-sizes")]
+        public async Task<ActionResult<IReadOnlyDictionary<string, PageIconSizeDto>>> GetPageIconSizes(CancellationToken cancellationToken)
+        {
+            var preference = await _context.UserPreferences.AsNoTracking()
+                .FirstOrDefaultAsync(item => item.PreferenceKey == PageIconSizesPreferenceKey && item.UserId == null, cancellationToken);
+            if (preference is null) return Ok(DefaultPageIconSizes);
+
+            try
+            {
+                var storedSizes = JsonSerializer.Deserialize<Dictionary<string, PageIconSizeDto>>(preference.PreferenceValue);
+                return Ok(TryNormalizePageIconSizes(storedSizes, out var normalized) ? normalized : DefaultPageIconSizes);
+            }
+            catch (JsonException)
+            {
+                return Ok(DefaultPageIconSizes);
+            }
+        }
+
+        [HttpPut("page-icon-sizes")]
+        public async Task<ActionResult<IReadOnlyDictionary<string, PageIconSizeDto>>> SetPageIconSizes(
+            [FromBody] Dictionary<string, PageIconSizeDto>? request,
+            CancellationToken cancellationToken)
+        {
+            if (!TryNormalizePageIconSizes(request, out var normalized))
+                return BadRequest(new { message = "Her sayfa için ikon genişliği ve yüksekliği 0,5 ile 5 cm arasında olmalıdır." });
+
+            var preference = await _context.UserPreferences
+                .FirstOrDefaultAsync(item => item.PreferenceKey == PageIconSizesPreferenceKey && item.UserId == null, cancellationToken);
+            if (preference is null)
+            {
+                _context.UserPreferences.Add(new UserPreference
+                {
+                    PreferenceKey = PageIconSizesPreferenceKey,
+                    PreferenceValue = JsonSerializer.Serialize(normalized),
+                });
+            }
+            else
+            {
+                preference.PreferenceValue = JsonSerializer.Serialize(normalized);
+            }
+
+            await _context.SaveChangesAsync(cancellationToken);
+            return Ok(normalized);
+        }
+
+        private static bool TryNormalizePageIconSizes(
+            IReadOnlyDictionary<string, PageIconSizeDto>? requested,
+            out Dictionary<string, PageIconSizeDto> normalized)
+        {
+            normalized = new Dictionary<string, PageIconSizeDto>(StringComparer.Ordinal);
+            if (requested is null || requested.Count != DefaultPageIconSizes.Count ||
+                requested.Keys.Any(key => !DefaultPageIconSizes.ContainsKey(key)))
+                return false;
+
+            foreach (var pageId in DefaultPageIconSizes.Keys)
+            {
+                if (!requested.TryGetValue(pageId, out var size) || size is null ||
+                    size.WidthCm < 0.5m || size.WidthCm > 5m ||
+                    size.HeightCm < 0.5m || size.HeightCm > 5m)
+                    return false;
+
+                normalized.Add(pageId, size);
+            }
+
+            return true;
         }
 
         // 1. Seçili Açılış Sayfasını getir (GET: api/userpreferences/startup-page)
@@ -235,4 +313,6 @@ namespace HYS.Controllers
     {
         public static AppearancePreferencesDto Default => new("blue", "light", "#2563EB", "comfortable", "top");
     }
+
+    public sealed record PageIconSizeDto(decimal WidthCm, decimal HeightCm);
 }

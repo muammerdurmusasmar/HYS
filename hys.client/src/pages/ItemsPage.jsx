@@ -10,7 +10,10 @@ import GroupedTableRows from '../components/GroupedTableRows';
 import useTablePreferences from '../hooks/useTablePreferences';
 import { hasPermission } from '../auth/permissionAccess';
 import useTableGrouping from '../hooks/useTableGrouping';
+import usePageIconSize from '../hooks/usePageIconSize';
+import { getPageIconColumnMinWidth } from '../data/pageIconSizes';
 import ActionButton from '../components/ActionButton';
+import ActiveCancelActions from '../components/ActiveCancelActions';
 import PageFilterView from '../components/PageFilterView';
 import PageViewTabs from '../components/PageViewTabs';
 import EntityAttachments from '../components/EntityAttachments';
@@ -123,6 +126,7 @@ function ItemsPage({ shortcutMap, isShortcutModalOpen, onOpenMovement }) {
         externalReferenceId: 150,
         isActive: 95,
     });
+    const iconColumnMinWidth = getPageIconColumnMinWidth(usePageIconSize('items'));
     const itemColumnKeys = [
         'id',
         'image',
@@ -765,9 +769,12 @@ function ItemsPage({ shortcutMap, isShortcutModalOpen, onOpenMovement }) {
         (key) => !hiddenColumns.includes(key)
     );
     const tableRows = itemGrouping.groupKeys.length > 0 ? sortedItems : pagedRows;
+    const getColumnWidth = (key) => key === 'image'
+        ? Math.max(columnWidths[key] ?? 100, iconColumnMinWidth)
+        : columnWidths[key] ?? 100;
 
     const totalColumnWidth = visibleItemColumnKeys.reduce(
-        (total, key) => total + (columnWidths[key] ?? 100),
+        (total, key) => total + getColumnWidth(key),
         0
     );
 
@@ -935,7 +942,7 @@ function ItemsPage({ shortcutMap, isShortcutModalOpen, onOpenMovement }) {
                                         <col
                                             key={key}
                                             style={{
-                                                width: `${columnWidths[key] ?? 100}px`,
+                                                width: `${getColumnWidth(key)}px`,
                                             }}
                                         />
                                     ))}
@@ -954,7 +961,7 @@ function ItemsPage({ shortcutMap, isShortcutModalOpen, onOpenMovement }) {
                                                 onResizeStart={(event) => resizeColumn(event, key)}
                                                 onColumnDragStart={setDraggedColumn}
                                                 onColumnDrop={moveItemColumn}
-                                                style={{ width: `${columnWidths[key] ?? 100}px` }}
+                                                style={{ width: `${getColumnWidth(key)}px` }}
                                             />
                                         ))}
                                     </tr>
@@ -998,7 +1005,7 @@ function ItemsPage({ shortcutMap, isShortcutModalOpen, onOpenMovement }) {
                                                         if (key === 'image') {
                                                             return (
                                                                 <td key={key} style={{ padding: '4px', textAlign: 'center' }}>
-                                                                    <DefaultAttachmentIcon src={item.defaultImageDataUrl} alt={`${item.code} görseli`} />
+                                                                    <DefaultAttachmentIcon src={item.defaultImageDataUrl} alt={`${item.code} görseli`} pageId="items" />
                                                                 </td>
                                                             );
                                                         }
@@ -1251,10 +1258,6 @@ function ItemsPage({ shortcutMap, isShortcutModalOpen, onOpenMovement }) {
                                 hidden={editorTab !== 'details'}
                                 style={{ display: editorTab === 'details' ? 'flex' : 'none', flexDirection: 'column', gap: '12px' }}
                             >
-                            <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '14px', cursor: 'pointer', marginTop: '4px' }}>
-                                <input type="checkbox" checked={formData.isActive} onChange={(e) => setFormData({ ...formData, isActive: e.target.checked, isDefault: e.target.checked ? formData.isDefault : false })} />
-                                Aktif
-                            </label>
                             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                                 <div>
                                     <label style={{ display: 'block', fontSize: '13px', fontWeight: '600', marginBottom: '4px', textAlign: 'left' }}>Malzeme Kodu *</label>
@@ -1503,11 +1506,14 @@ function ItemsPage({ shortcutMap, isShortcutModalOpen, onOpenMovement }) {
                                 )}
                             </div>
 
+                            <ActiveCancelActions
+                                checked={formData.isActive}
+                                onChange={(isActive) => setFormData((current) => ({ ...current, isActive, isDefault: isActive ? current.isDefault : false }))}
+                                onCancel={() => setIsModalOpen(false)}
+                                cancelLabel={`İptal (${shortcutMap.CLOSE_MODAL})`}
+                            />
                             {error && <div role="alert" style={{ color: '#b91c1c', fontSize: '13px' }}>{error}</div>}
                             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '12px', borderTop: '1px solid #e2e8f0', paddingTop: '14px' }}>
-                                <ActionButton action="cancel" variant="secondary" onClick={() => setIsModalOpen(false)}>
-                                    İptal ({shortcutMap.CLOSE_MODAL})
-                                </ActionButton>
                                 <button type="submit" style={{ padding: '9px 22px', backgroundColor: '#2563eb', color: '#ffffff', border: 'none', borderRadius: '6px', fontWeight: '600', cursor: 'pointer' }}>
                                     Tamam ({shortcutMap.SAVE_RECORD})
                                 </button>

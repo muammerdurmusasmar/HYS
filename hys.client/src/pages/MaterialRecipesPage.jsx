@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { apiFetch, getApiErrorMessage, readApiJson } from '../apiClient';
 import DefinitionExcelTransfer from '../components/DefinitionExcelTransfer';
 import ActionButton from '../components/ActionButton';
+import ActiveCancelActions from '../components/ActiveCancelActions';
 import { hasPermission } from '../auth/permissionAccess';
 
 const RECIPES_URL = 'https://localhost:7027/api/material-recipes';
@@ -237,12 +238,9 @@ export default function MaterialRecipesPage({ shortcutMap = { NEW_RECORD: 'Ctrl+
                                 </tbody>
                             </table>
                         </div>
-                        <label style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '12px' }}>
-                            <input type="checkbox" checked={form.isActive} onChange={(event) => setForm((current) => ({ ...current, isActive: event.target.checked }))} /> Aktif
-                        </label>
+                        <ActiveCancelActions checked={form.isActive} onChange={(isActive) => setForm((current) => ({ ...current, isActive }))} onCancel={() => setModalOpen(false)} cancelLabel="Vazgeç" />
                         {error && <div role="alert" style={{ marginTop: '12px', color: '#b91c1b' }}>{error}</div>}
                         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '16px', borderTop: '1px solid #e2e8f0', paddingTop: '14px' }}>
-                            <ActionButton action="cancel" variant="secondary" onClick={() => setModalOpen(false)}>Vazgeç</ActionButton>
                             <ActionButton action="save" variant="secondary" type="submit">Kaydet</ActionButton>
                         </div>
                     </form>

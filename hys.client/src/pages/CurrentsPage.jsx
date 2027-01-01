@@ -10,8 +10,11 @@ import { hasPermission } from '../auth/permissionAccess';
 import useColumnLayout from '../hooks/useColumnLayout';
 import useTableGrouping from '../hooks/useTableGrouping';
 import useTablePreferences from '../hooks/useTablePreferences';
+import usePageIconSize from '../hooks/usePageIconSize';
+import { getPageIconColumnMinWidth } from '../data/pageIconSizes';
 import { paginateRows, sortRows, toggleSort } from '../utils/tableUtils';
 import ActionButton from '../components/ActionButton';
+import ActiveCancelActions from '../components/ActiveCancelActions';
 import PageFilterView from '../components/PageFilterView';
 import PageViewTabs from '../components/PageViewTabs';
 import EntityAttachments from '../components/EntityAttachments';
@@ -90,6 +93,7 @@ function CurrentsPage({ shortcutMap = { NEW_RECORD: 'Ctrl+N', EDIT_RECORD: 'Ctrl
     const [pageSize, setPageSize] = useState(10);
     const [sortConfig, setSortConfig] = useState({ key: 'code', direction: 'asc' });
     const [columnWidths, setColumnWidths] = useTablePreferences('currents', DEFAULT_WIDTHS);
+    const iconColumnMinWidth = getPageIconColumnMinWidth(usePageIconSize('currents'));
     const attachmentSaveRef = useRef(null);
     const columnLayout = useColumnLayout('currents', FIELD_KEYS);
     const grouping = useTableGrouping('currents', FIELD_KEYS);
@@ -134,7 +138,10 @@ function CurrentsPage({ shortcutMap = { NEW_RECORD: 'Ctrl+N', EDIT_RECORD: 'Ctrl
         .map((key) => fields.find((field) => field.key === key))
         .filter(Boolean);
     const visibleFields = orderedFields.filter((field) => !columnLayout.hiddenColumns.includes(field.key));
-    const totalColumnWidth = visibleFields.reduce((total, field) => total + (columnWidths[field.key] ?? 120), 0);
+    const getColumnWidth = (key) => key === 'image'
+        ? Math.max(columnWidths[key] ?? 120, iconColumnMinWidth)
+        : columnWidths[key] ?? 120;
+    const totalColumnWidth = visibleFields.reduce((total, field) => total + getColumnWidth(field.key), 0);
     const grouped = hasPermission('currents.report') && grouping.groupKeys.length > 0;
     const tableRows = grouped ? sortedRows : pagination.pagedRows;
 
@@ -288,10 +295,10 @@ function CurrentsPage({ shortcutMap = { NEW_RECORD: 'Ctrl+N', EDIT_RECORD: 'Ctrl
             <ColumnGroupingBar columns={fields} groupKeys={grouping.groupKeys} setGroupKeys={grouping.setGroupKeys} permissionModule="currents" />
             <div style={{ overflowX: 'auto', border: '1px solid #cbd5e1', borderRadius: '8px' }}>
                 <table style={{ width: `${totalColumnWidth}px`, minWidth: '100%', tableLayout: 'fixed', borderCollapse: 'collapse', fontSize: '14px' }}>
-                    <colgroup>{visibleFields.map((field) => <col key={field.key} style={{ width: `${columnWidths[field.key] ?? 120}px` }} />)}</colgroup>
+                    <colgroup>{visibleFields.map((field) => <col key={field.key} style={{ width: `${getColumnWidth(field.key)}px` }} />)}</colgroup>
                     <thead>
                         <tr style={{ background: '#f1f5f9', borderBottom: '1px solid #cbd5e1' }}>
-                            {visibleFields.map((field) => <SortableTh key={field.key} label={field.label} sortKey={field.key} sortConfig={sortConfig} onSort={(key, event) => setSortConfig((current) => toggleSort(current, key, event.shiftKey))} onResizeStart={(event) => resizeColumn(event, field.key)} onColumnDragStart={columnLayout.setDraggedColumn} onColumnDrop={columnLayout.moveColumn} style={{ width: `${columnWidths[field.key] ?? 120}px` }} />)}
+                            {visibleFields.map((field) => <SortableTh key={field.key} label={field.label} sortKey={field.key} sortConfig={sortConfig} onSort={(key, event) => setSortConfig((current) => toggleSort(current, key, event.shiftKey))} onResizeStart={(event) => resizeColumn(event, field.key)} onColumnDragStart={columnLayout.setDraggedColumn} onColumnDrop={columnLayout.moveColumn} style={{ width: `${getColumnWidth(field.key)}px` }} />)}
                         </tr>
                     </thead>
                     <tbody>
@@ -306,7 +313,7 @@ function CurrentsPage({ shortcutMap = { NEW_RECORD: 'Ctrl+N', EDIT_RECORD: 'Ctrl
                                     renderRow={(current) => (
                                         <tr key={current.id} onClick={() => setSelectedId(current.id)} onDoubleClick={() => openEdit(current)} style={{ borderBottom: '1px solid #e2e8f0', background: selectedId === current.id ? '#dbeafe' : '#fff', cursor: 'pointer' }}>
                                             {visibleFields.map((field) => <td key={field.key} style={{ padding: field.key === 'image' ? '4px' : '10px', textAlign: field.key === 'image' ? 'center' : undefined }}>{field.key === 'image'
-                                                ? <DefaultAttachmentIcon src={current.defaultImageDataUrl} alt={`${current.code} görseli`} />
+                                                ? <DefaultAttachmentIcon src={current.defaultImageDataUrl} alt={`${current.code} görseli`} pageId="currents" />
                                                 : field.key === 'isActive'
                                                 ? <span style={{ padding: '2px 8px', borderRadius: '999px', background: current.isActive ? '#dcfce7' : '#fee2e2', color: current.isActive ? '#166534' : '#991b1b', fontSize: '12px' }}>{field.value(current)}</span>
                                                 : field.value(current)}</td>)}
@@ -350,11 +357,10 @@ function CurrentsPage({ shortcutMap = { NEW_RECORD: 'Ctrl+N', EDIT_RECORD: 'Ctrl
                                 <textarea maxLength={500} rows={3} value={form.address || ''} onChange={(event) => updateForm('address', event.target.value)} style={{ ...inputStyle, resize: 'vertical' }} />
                             </label>
                         </div>
-                        <label style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: '14px 0' }}><input type="checkbox" checked={!!form.isActive} onChange={(event) => updateForm('isActive', event.target.checked)} /> Aktif</label>
+                        <ActiveCancelActions checked={!!form.isActive} onChange={(isActive) => updateForm('isActive', isActive)} onCancel={() => setModalOpen(false)} />
                         {editingId && <EntityAttachments entityType="currents" entityId={editingId} permissionModule="currents" embedded onSaveRef={attachmentSaveRef} />}
                         {error && <div role="alert" style={{ marginBottom: '12px', color: '#b91c1c' }}>{error}</div>}
                         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', borderTop: '1px solid #e2e8f0', paddingTop: '14px' }}>
-                            <ActionButton action="cancel" variant="secondary" onClick={() => setModalOpen(false)}>İptal</ActionButton>
                             <button type="submit" style={{ padding: '8px 16px', border: 0, borderRadius: '6px', background: '#2563eb', color: '#fff', fontWeight: 600 }}>Kaydet</button>
                         </div>
                     </form>

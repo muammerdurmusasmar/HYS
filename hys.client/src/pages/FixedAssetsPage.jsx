@@ -9,8 +9,11 @@ import GroupedTableRows from '../components/GroupedTableRows';
 import useTablePreferences from '../hooks/useTablePreferences';
 import { hasPermission } from '../auth/permissionAccess';
 import useTableGrouping from '../hooks/useTableGrouping';
+import usePageIconSize from '../hooks/usePageIconSize';
+import { getPageIconColumnMinWidth } from '../data/pageIconSizes';
 import { paginateRows, sortRows, toggleSort } from '../utils/tableUtils';
 import ActionButton from '../components/ActionButton';
+import ActiveCancelActions from '../components/ActiveCancelActions';
 import PageFilterView from '../components/PageFilterView';
 import PageViewTabs from '../components/PageViewTabs';
 import EntityAttachments from '../components/EntityAttachments';
@@ -112,6 +115,7 @@ function FixedAssetsPage({ shortcutMap = { NEW_RECORD: 'Ctrl+N', EDIT_RECORD: 'C
     const [pageSize, setPageSize] = useState(10);
     const attachmentSaveRef = useRef(null);
     const [columnWidths, setColumnWidths] = useTablePreferences('fixed-assets', DEFAULT_WIDTHS);
+    const iconColumnMinWidth = getPageIconColumnMinWidth(usePageIconSize('fixed-assets'));
     const [hiddenColumns, setHiddenColumns] = useState(() => {
         try { return JSON.parse(localStorage.getItem('hys-hidden-columns-fixed-assets')) || []; } catch { return []; }
     });
@@ -273,7 +277,7 @@ function FixedAssetsPage({ shortcutMap = { NEW_RECORD: 'Ctrl+N', EDIT_RECORD: 'C
     const setFilter = (key, value) => { setFilters((current) => ({ ...current, [FILTER_KEYS[key]]: value })); setPage(1); };
     const clearFilters = () => { setFilters(Object.fromEntries(KEYS.map((key) => [FILTER_KEYS[key], '']))); setPage(1); };
     const formatCell = (asset, key) => {
-        if (key === 'image') return <DefaultAttachmentIcon src={asset.defaultImageDataUrl} alt={`${asset.code} görseli`} />;
+        if (key === 'image') return <DefaultAttachmentIcon src={asset.defaultImageDataUrl} alt={`${asset.code} görseli`} pageId="fixed-assets" />;
         if (key === 'purchaseDate') return asset.purchaseDate ? new Date(asset.purchaseDate).toLocaleDateString('tr-TR') : '-';
         if (['purchaseCost', 'minuteProductionCost', 'maintenanceCost', 'downtimeCost'].includes(key)) {
             const currencyKey = { purchaseCost: 'purchaseCurrencyCode', minuteProductionCost: 'minuteProductionCurrencyCode', maintenanceCost: 'maintenanceCurrencyCode', downtimeCost: 'downtimeCurrencyCode' }[key];
@@ -285,6 +289,9 @@ function FixedAssetsPage({ shortcutMap = { NEW_RECORD: 'Ctrl+N', EDIT_RECORD: 'C
         if (['isLine', 'isCirculatingAsset', 'isRentalAsset', 'isMainAsset'].includes(key)) return asset[key] ? 'Evet' : 'Hayır';
         return asset[key] ?? '-';
     };
+    const getColumnWidth = (key) => key === 'image'
+        ? Math.max(columnWidths[key] ?? DEFAULT_WIDTHS[key], iconColumnMinWidth)
+        : columnWidths[key] ?? DEFAULT_WIDTHS[key];
     const ownerOptions = currents.slice();
     if (form.currentId && !ownerOptions.some((current) => String(current.id) === form.currentId)) {
         ownerOptions.push({ id: Number(form.currentId), code: '', name: form.ownerName || 'Pasif cari', isActive: false });
@@ -414,10 +421,10 @@ function FixedAssetsPage({ shortcutMap = { NEW_RECORD: 'Ctrl+N', EDIT_RECORD: 'C
                 <div style={{ ...panelStyle, padding: 0, overflow: 'auto' }}>
                     {loading ? <div style={{ padding: '24px' }}>Demirbaşlar yükleniyor…</div> : (
                         <table style={{ width: '100%', minWidth: '900px', tableLayout: 'fixed', borderCollapse: 'collapse' }}>
-                            <colgroup>{orderedColumns.map((column) => <col key={column.key} style={{ width: `${columnWidths[column.key] ?? DEFAULT_WIDTHS[column.key]}px` }} />)}</colgroup>
+                            <colgroup>{orderedColumns.map((column) => <col key={column.key} style={{ width: `${getColumnWidth(column.key)}px` }} />)}</colgroup>
                             <thead>
                                 <tr style={{ background: '#f1f5f9', borderBottom: '1px solid #cbd5e1' }}>
-                                    {orderedColumns.map((column) => <SortableTh key={column.key} label={column.label} sortKey={column.key} sortConfig={sortConfig} onSort={(key, event) => { setSortConfig((previous) => toggleSort(previous, key, event?.shiftKey)); setPage(1); }} onResizeStart={(event) => resizeColumn(event, column.key)} onColumnDragStart={setDraggedColumn} onColumnDrop={moveColumn} style={{ width: `${columnWidths[column.key] ?? DEFAULT_WIDTHS[column.key]}px`, textAlign: 'left' }} />)}
+                                    {orderedColumns.map((column) => <SortableTh key={column.key} label={column.label} sortKey={column.key} sortConfig={sortConfig} onSort={(key, event) => { setSortConfig((previous) => toggleSort(previous, key, event?.shiftKey)); setPage(1); }} onResizeStart={(event) => resizeColumn(event, column.key)} onColumnDragStart={setDraggedColumn} onColumnDrop={moveColumn} style={{ width: `${getColumnWidth(column.key)}px`, textAlign: 'left' }} />)}
                                 </tr>
                             </thead>
                             <tbody>
@@ -457,12 +464,17 @@ function FixedAssetsPage({ shortcutMap = { NEW_RECORD: 'Ctrl+N', EDIT_RECORD: 'C
                                 ['isCirculatingAsset', 'Dolaşan Varlık'],
                                 ['isRentalAsset', 'Kiralık Varlık'],
                                 ['isMainAsset', 'Ana Varlık'],
-                                ['isActive', 'Kayıt Kullanımda'],
                             ].map(([key, label]) => (
                                 <label key={key} style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', color: '#334155' }}>
                                     <input type="checkbox" checked={!!form[key]} onChange={(event) => setForm((current) => ({ ...current, [key]: event.target.checked }))} /> {label}
                                 </label>
                             ))}
+                            <ActiveCancelActions
+                                checked={!!form.isActive}
+                                onChange={(isActive) => setForm((current) => ({ ...current, isActive }))}
+                                onCancel={() => setModalOpen(false)}
+                                activeLabel="Kayıt Kullanımda"
+                            />
                         </section>
                         <section style={{ display: 'grid', alignContent: 'start', gap: '11px' }}>
                             <h3 style={{ margin: '0 0 2px', fontSize: '15px' }}>Diğer Bilgiler</h3>
@@ -511,7 +523,7 @@ function FixedAssetsPage({ shortcutMap = { NEW_RECORD: 'Ctrl+N', EDIT_RECORD: 'C
                     <label style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: '14px 0 8px' }}><input type="checkbox" checked={!!form.requiresMaintenance} onChange={(event) => setForm((current) => ({ ...current, requiresMaintenance: event.target.checked }))} /> Bakım gerektirir; İş Emri varlık listesinde göster</label>
                     {editingId && <EntityAttachments entityType="assets" entityId={editingId} permissionModule="fixed-assets" embedded onSaveRef={attachmentSaveRef} />}
                     {error && <div role="alert" style={{ marginBottom: '12px', color: '#b91c1c', fontSize: '13px' }}>{error}</div>}
-                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', borderTop: '1px solid #e2e8f0', paddingTop: '14px' }}><ActionButton action="cancel" variant="secondary" onClick={() => setModalOpen(false)}>İptal</ActionButton><button type="submit" style={{ ...BUTTON_STYLE, border: 0, background: '#2563eb', color: '#fff' }}>Kaydet</button></div>
+                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', borderTop: '1px solid #e2e8f0', paddingTop: '14px' }}><button type="submit" style={{ ...BUTTON_STYLE, border: 0, background: '#2563eb', color: '#fff' }}>Kaydet</button></div>
                 </form>
             </div>}
         </div>

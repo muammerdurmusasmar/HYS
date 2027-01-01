@@ -9,8 +9,11 @@ import ColumnGroupingBar from '../components/ColumnGroupingBar';
 import GroupedTableRows from '../components/GroupedTableRows';
 import useTableGrouping from '../hooks/useTableGrouping';
 import useTablePreferences from '../hooks/useTablePreferences';
+import usePageIconSize from '../hooks/usePageIconSize';
+import { getPageIconColumnMinWidth } from '../data/pageIconSizes';
 import { hasPermission } from '../auth/permissionAccess';
 import ActionButton from '../components/ActionButton';
+import ActiveCancelActions from '../components/ActiveCancelActions';
 import PageFilterView from '../components/PageFilterView';
 import PageViewTabs from '../components/PageViewTabs';
 import EntityAttachments from '../components/EntityAttachments';
@@ -103,6 +106,7 @@ function WarehousesPage({ shortcutMap, isShortcutModalOpen }) {
         externalReferenceId: 150,
         isActive: 95,
     });
+    const iconColumnMinWidth = getPageIconColumnMinWidth(usePageIconSize('warehouses'));
     const [hiddenColumns, setHiddenColumns] = useState(() => {
         try {
             return JSON.parse(localStorage.getItem('hys-hidden-columns-warehouses')) || [];
@@ -447,8 +451,11 @@ function WarehousesPage({ shortcutMap, isShortcutModalOpen }) {
         .map((key) => warehouseColumns.find((column) => column.key === key))
         .filter(Boolean);
     const tableRows = warehouseGrouping.groupKeys.length > 0 ? sortedWarehouses : pagedRows;
+    const getColumnWidth = (key) => key === 'image'
+        ? Math.max(columnWidths[key] ?? 100, iconColumnMinWidth)
+        : columnWidths[key] ?? 100;
     const totalColumnWidth = visibleOrderedColumns.reduce(
-        (total, column) => total + (columnWidths[column.key] ?? 100),
+        (total, column) => total + getColumnWidth(column.key),
         0
     );
     return (
@@ -507,7 +514,7 @@ function WarehousesPage({ shortcutMap, isShortcutModalOpen }) {
                                     {visibleOrderedColumns.map((column) => (
                                         <col
                                             key={column.key}
-                                            style={{ width: `${columnWidths[column.key] ?? 100}px` }}
+                                            style={{ width: `${getColumnWidth(column.key)}px` }}
                                         />
                                     ))}
                                 </colgroup>
@@ -523,7 +530,7 @@ function WarehousesPage({ shortcutMap, isShortcutModalOpen }) {
                                                 onResizeStart={(event) => resizeColumn(event, column.key)}
                                                 onColumnDragStart={setDraggedColumn}
                                                 onColumnDrop={moveColumn}
-                                                style={{ width: `${columnWidths[column.key]}px` }}
+                                                style={{ width: `${getColumnWidth(column.key)}px` }}
                                             />
                                         ))}
                                     </tr>
@@ -574,7 +581,7 @@ function WarehousesPage({ shortcutMap, isShortcutModalOpen }) {
                                                         }}
                                                     >
                                                         {column.key === 'image' ? (
-                                                            <DefaultAttachmentIcon src={w.defaultImageDataUrl} alt={`${w.code} görseli`} />
+                                                            <DefaultAttachmentIcon src={w.defaultImageDataUrl} alt={`${w.code} görseli`} pageId="warehouses" />
                                                         ) : column.key === 'isActive' ? (
                                                             <span
                                                                 style={{
@@ -652,21 +659,21 @@ function WarehousesPage({ shortcutMap, isShortcutModalOpen }) {
                                 <label style={{ display: 'block', fontSize: '13px', fontWeight: '600', marginBottom: '4px', textAlign: 'left' }}>Dış Sistem Referans Kodu</label>
                                 <input type="text" value={formData.externalReferenceId} onChange={(e) => setFormData({ ...formData, externalReferenceId: e.target.value })} style={inputStyle} />
                             </div>
-                            <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '14px', cursor: 'pointer', marginTop: '4px' }}>
-                                <input type="checkbox" checked={formData.isActive} onChange={(e) => setFormData({ ...formData, isActive: e.target.checked, isDefault: e.target.checked ? formData.isDefault : false })} />
-                                Aktif
-                            </label>
-                            <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '14px', cursor: formData.isActive ? 'pointer' : 'not-allowed', marginTop: '4px' }}>
-                                <input type="checkbox" checked={formData.isActive && formData.isDefault} disabled={!formData.isActive} onChange={(e) => setFormData({ ...formData, isDefault: e.target.checked })} />
-                                Varsayılan Depo
-                            </label>
+                            <ActiveCancelActions
+                                checked={formData.isActive}
+                                onChange={(isActive) => setFormData((current) => ({ ...current, isActive, isDefault: isActive ? current.isDefault : false }))}
+                                onCancel={() => setIsModalOpen(false)}
+                                cancelLabel={`İptal (${shortcutMap.CLOSE_MODAL})`}
+                            >
+                                <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '14px', cursor: formData.isActive ? 'pointer' : 'not-allowed' }}>
+                                    <input type="checkbox" checked={formData.isActive && formData.isDefault} disabled={!formData.isActive} onChange={(e) => setFormData({ ...formData, isDefault: e.target.checked })} />
+                                    Varsayılan Depo
+                                </label>
+                            </ActiveCancelActions>
 
                             {editingId !== null && <EntityAttachments entityType="warehouses" entityId={editingId} permissionModule="warehouses" embedded onSaveRef={attachmentSaveRef} />}
 
                             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '12px', borderTop: '1px solid #e2e8f0', paddingTop: '14px' }}>
-                                <ActionButton action="cancel" variant="secondary" onClick={() => setIsModalOpen(false)}>
-                                    İptal ({shortcutMap.CLOSE_MODAL})
-                                </ActionButton>
                                 <button type="submit" style={{ padding: '9px 22px', backgroundColor: '#2563eb', color: '#ffffff', border: 'none', borderRadius: '6px', fontWeight: '600', cursor: 'pointer' }}>
                                     Tamam ({shortcutMap.SAVE_RECORD})
                                 </button>

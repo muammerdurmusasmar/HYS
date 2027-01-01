@@ -103,6 +103,44 @@ public sealed class RolePermissionTests
     }
 
     [TestMethod]
+    public async Task GlobalPageIconSizesCanBeReadWithoutSettingsPermission()
+    {
+        var calledNext = false;
+        var middleware = new PermissionMiddleware(_ =>
+        {
+            calledNext = true;
+            return Task.CompletedTask;
+        });
+        var context = new DefaultHttpContext();
+        context.Request.Path = "/api/userpreferences/page-icon-sizes";
+        context.Request.Method = HttpMethods.Get;
+
+        await middleware.InvokeAsync(context);
+
+        Assert.IsTrue(calledNext);
+        Assert.AreEqual(StatusCodes.Status200OK, context.Response.StatusCode);
+    }
+
+    [TestMethod]
+    public async Task GlobalPageIconSizeUpdatesRequireSettingsUpdatePermission()
+    {
+        var calledNext = false;
+        var middleware = new PermissionMiddleware(_ =>
+        {
+            calledNext = true;
+            return Task.CompletedTask;
+        });
+        var context = new DefaultHttpContext();
+        context.Request.Path = "/api/userpreferences/page-icon-sizes";
+        context.Request.Method = HttpMethods.Put;
+
+        await middleware.InvokeAsync(context);
+
+        Assert.IsFalse(calledNext);
+        Assert.AreEqual(StatusCodes.Status403Forbidden, context.Response.StatusCode);
+    }
+
+    [TestMethod]
     public async Task CustodyReturnAndTransferRoutesUseCustodyUpdatePermission()
     {
         foreach (var route in new[] { "/api/asset-custodies/4/return", "/api/asset-custodies/4/transfer" })

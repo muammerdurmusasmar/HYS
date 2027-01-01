@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { apiFetch, getApiErrorMessage, readApiJson } from '../apiClient';
 import { hasPermission } from '../auth/permissionAccess';
 import ActionButton from '../components/ActionButton';
+import ActiveCancelActions from '../components/ActiveCancelActions';
 import ColumnGroupingBar from '../components/ColumnGroupingBar';
 import ColumnVisibilityMenu from '../components/ColumnVisibilityMenu';
 import DefinitionExcelTransfer from '../components/DefinitionExcelTransfer';
@@ -161,6 +162,7 @@ async function sendJson(url, method, body, fallback) {
 
 export default function MaterialCatalogPage({ screenId }) {
     const config = CONFIGS[screenId];
+    const hasActiveCheckbox = config.fields.some((field) => field.key === 'isActive' && field.type === 'checkbox');
     const [rows, setRows] = useState([]);
     const [lookups, setLookups] = useState({ items: [], units: [], currencies: [] });
     const [loading, setLoading] = useState(true);
@@ -522,7 +524,7 @@ export default function MaterialCatalogPage({ screenId }) {
                                 );
                             })}
                         </div>
-                        {config.fields.filter((field) => field.type === 'checkbox').map((field) => (
+                        {config.fields.filter((field) => field.type === 'checkbox' && field.key !== 'isActive').map((field) => (
                             <label key={field.key} style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 16, fontSize: 14 }}>
                                 <input
                                     type="checkbox"
@@ -532,9 +534,17 @@ export default function MaterialCatalogPage({ screenId }) {
                                 {field.label}
                             </label>
                         ))}
+                        {hasActiveCheckbox && (
+                            <ActiveCancelActions
+                                checked={Boolean(form.isActive)}
+                                onChange={(isActive) => setForm((current) => ({ ...current, isActive }))}
+                                onCancel={() => setIsEditorOpen(false)}
+                                cancelLabel="Vazgeç"
+                            />
+                        )}
                         {error && <div role="alert" style={{ marginTop: 12, padding: 10 }}>{error}</div>}
                         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 20, paddingTop: 14, borderTop: '1px solid #e2e8f0' }}>
-                            <ActionButton action="cancel" variant="secondary" onClick={() => setIsEditorOpen(false)}>Vazgeç</ActionButton>
+                            {!hasActiveCheckbox && <ActionButton action="cancel" variant="secondary" onClick={() => setIsEditorOpen(false)}>Vazgeç</ActionButton>}
                             <ActionButton action="save" variant="secondary" type="submit">Kaydet</ActionButton>
                         </div>
                     </form>

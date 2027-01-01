@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { apiFetch, getApiErrorMessage, readApiJson } from '../apiClient';
 import { hasPermission } from '../auth/permissionAccess';
 import ActionButton from '../components/ActionButton';
+import ActiveCancelActions from '../components/ActiveCancelActions';
 import ListToolbarCount from '../components/ListToolbarCount';
 
 const RATES_URL = 'https://localhost:7027/api/finance-rates';
@@ -190,12 +191,9 @@ export default function FinanceRatesPage() {
                         <label style={{ display: 'block', marginBottom: '12px', fontSize: '13px', fontWeight: 600 }}>Satış Kur
                             <input required type="number" min="0.000001" step="0.000001" value={form.sellRate} onChange={(event) => setForm((current) => ({ ...current, sellRate: event.target.value }))} style={{ ...INPUT_STYLE, marginTop: '5px', fontWeight: 400 }} />
                         </label>
-                        <label style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px', fontSize: '13px', fontWeight: 600 }}>
-                            <input type="checkbox" checked={form.isActive} onChange={(event) => setForm((current) => ({ ...current, isActive: event.target.checked }))} /> Aktif
-                        </label>
+                        <ActiveCancelActions checked={form.isActive} onChange={(isActive) => setForm((current) => ({ ...current, isActive }))} onCancel={() => setEditorOpen(false)} cancelLabel="Vazgeç" />
                         {error && <div role="alert" style={{ marginBottom: '12px', color: '#b91c1c', fontSize: '13px' }}>{error}</div>}
                         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', borderTop: '1px solid #e2e8f0', paddingTop: '14px' }}>
-                            <ActionButton action="cancel" variant="secondary" onClick={() => setEditorOpen(false)}>Vazgeç</ActionButton>
                             <button type="submit" disabled={saving} style={{ padding: '8px 12px', border: 0, borderRadius: '6px', background: '#2563eb', color: '#fff', fontWeight: 600 }}>
                                 {saving ? 'Kaydediliyor...' : 'Kaydet'}
                             </button>

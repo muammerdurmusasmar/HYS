@@ -46,11 +46,11 @@ test('item form loads and persists material classifications with dependent selec
     assert.match(page, /category: 'Tür'/);
     assert.match(page, /materialCategory: 'Kategori'/);
     const detailsPanel = page.slice(page.indexOf('id="item-editor-panel-details"'), page.indexOf('id="item-editor-panel-recipe"'));
-    assert.doesNotMatch(detailsPanel, /Varsayılan Malzeme/);
-    const activePosition = detailsPanel.indexOf('Aktif');
-    const codePosition = detailsPanel.indexOf('Malzeme Kodu *');
+    assert.doesNotMatch(detailsPanel, /Varsayılan Malzeme|ActiveCancelActions/);
     const specialCodePosition = detailsPanel.indexOf('value={formData.materialSpecialCodeId}');
-    assert.ok(activePosition >= 0 && activePosition < codePosition);
+    const activeRowPosition = page.indexOf('<ActiveCancelActions', page.indexOf('id="item-editor-panel-recipe"'));
+    assert.ok(activeRowPosition > page.indexOf('id="item-editor-panel-recipe"'));
+    assert.match(page.slice(activeRowPosition), /checked=\{formData\.isActive\}/);
     assert.ok(specialCodePosition > detailsPanel.indexOf('Dış Sistem Referans Kodu'));
     assert.ok(specialCodePosition < detailsPanel.indexOf('SPECIAL_CODE_FIELDS.slice(0, 4)'));
     assert.ok(detailsPanel.indexOf('SPECIAL_CODE_FIELDS.slice(0, 4)') < detailsPanel.indexOf('SPECIAL_CODE_FIELDS.slice(4, 8)'));
@@ -67,18 +67,19 @@ test('item form loads and persists material classifications with dependent selec
 
 test('default attachment image icons are shared across definition lists', async () => {
     const component = await readFile(new URL('../components/DefaultAttachmentIcon.jsx', import.meta.url), 'utf8');
-    assert.match(component, /width: '1cm'/);
-    assert.match(component, /height: '1cm'/);
+    assert.match(component, /width: `\$\{size\.widthCm\}cm`/);
+    assert.match(component, /height: `\$\{size\.heightCm\}cm`/);
 
-    for (const [pageName, ownerType] of [
-        ['ItemsPage.jsx', 'item'],
-        ['WarehousesPage.jsx', 'w'],
-        ['CurrentsPage.jsx', 'current'],
-        ['FixedAssetsPage.jsx', 'asset'],
-        ['PersonnelPage.jsx', 'person'],
+    for (const [pageName, ownerType, pageId] of [
+        ['ItemsPage.jsx', 'item', 'items'],
+        ['WarehousesPage.jsx', 'w', 'warehouses'],
+        ['CurrentsPage.jsx', 'current', 'currents'],
+        ['FixedAssetsPage.jsx', 'asset', 'fixed-assets'],
+        ['PersonnelPage.jsx', 'person', 'personnel'],
     ]) {
         const page = await readFile(new URL(`./${pageName}`, import.meta.url), 'utf8');
         assert.match(page, /import DefaultAttachmentIcon from '\.\.\/components\/DefaultAttachmentIcon'/);
         assert.ok(page.includes(`${ownerType}.defaultImageDataUrl`), `${pageName} renders its default image`);
+        assert.ok(page.includes(`pageId="${pageId}"`), `${pageName} uses its page-specific icon size`);
     }
 });

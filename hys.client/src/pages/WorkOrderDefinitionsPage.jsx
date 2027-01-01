@@ -8,6 +8,7 @@ import GroupedTableRows from '../components/GroupedTableRows';
 import PaginationBar, { SortableTh } from '../components/PaginationBar';
 import { hasPermission } from '../auth/permissionAccess';
 import ActionButton from '../components/ActionButton';
+import ActiveCancelActions from '../components/ActiveCancelActions';
 import PageFilterView from '../components/PageFilterView';
 import PageViewTabs from '../components/PageViewTabs';
 import useTableGrouping from '../hooks/useTableGrouping';
@@ -523,23 +524,25 @@ function WorkOrderDefinitionsPage({ kind, title, shortcutMap, isShortcutModalOpe
                                 <label htmlFor="work-order-definition-name" style={{ display: 'block', fontSize: '13px', fontWeight: '600', marginBottom: '4px' }}>Tanım *</label>
                                 <input id="work-order-definition-name" maxLength={150} required value={formData.name} onChange={(event) => setFormData((current) => ({ ...current, name: event.target.value }))} style={inputStyle} />
                             </div>
-                            <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px' }}>
-                                <input type="checkbox" checked={formData.isActive} onChange={(event) => setFormData((current) => ({ ...current, isActive: event.target.checked }))} />
-                                Aktif
-                            </label>
-                            <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px' }}>
-                                <input type="checkbox" checked={formData.isActive && formData.isDefault} disabled={!formData.isActive} onChange={(event) => setFormData((current) => ({ ...current, isDefault: event.target.checked }))} />
-                                Varsayılan
-                            </label>
-                            {kind === 'status' && (
+                            <ActiveCancelActions
+                                checked={formData.isActive}
+                                onChange={(isActive) => setFormData((current) => ({ ...current, isActive }))}
+                                onCancel={() => setIsModalOpen(false)}
+                                cancelLabel={`İptal (${shortcutMap.CLOSE_MODAL})`}
+                            >
                                 <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px' }}>
-                                    <input type="checkbox" checked={formData.isClosed} onChange={(event) => setFormData((current) => ({ ...current, isClosed: event.target.checked }))} />
-                                    Bu durum iş emrini kapatır ve tanımlı zamanlamaya göre stok çıkışı yapar
+                                    <input type="checkbox" checked={formData.isActive && formData.isDefault} disabled={!formData.isActive} onChange={(event) => setFormData((current) => ({ ...current, isDefault: event.target.checked }))} />
+                                    Varsayılan
                                 </label>
-                            )}
+                                {kind === 'status' && (
+                                    <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px' }}>
+                                        <input type="checkbox" checked={formData.isClosed} onChange={(event) => setFormData((current) => ({ ...current, isClosed: event.target.checked }))} />
+                                        Bu durum iş emrini kapatır ve tanımlı zamanlamaya göre stok çıkışı yapar
+                                    </label>
+                                )}
+                            </ActiveCancelActions>
                             {error && <div role="alert" style={{ padding: '10px', borderRadius: '7px', backgroundColor: '#fef2f2', color: '#b91c1c', fontSize: '13px' }}>{error}</div>}
                             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '6px' }}>
-                                <ActionButton action="cancel" variant="secondary" onClick={() => setIsModalOpen(false)}>İptal ({shortcutMap.CLOSE_MODAL})</ActionButton>
                                 <button type="submit" style={{ padding: '9px 18px', backgroundColor: '#2563eb', color: '#ffffff', border: 'none', borderRadius: '6px', fontWeight: '600', cursor: 'pointer' }}>Kaydet ({shortcutMap.SAVE_RECORD})</button>
                             </div>
                         </form>

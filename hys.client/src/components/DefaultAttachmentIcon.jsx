@@ -1,4 +1,7 @@
-export default function DefaultAttachmentIcon({ src, alt = 'Varsayılan görsel' }) {
+import usePageIconSize from '../hooks/usePageIconSize';
+
+export default function DefaultAttachmentIcon({ src, alt = 'Varsayılan görsel', pageId }) {
+    const size = usePageIconSize(pageId);
     if (!src) return null;
 
     return (
@@ -9,8 +12,8 @@ export default function DefaultAttachmentIcon({ src, alt = 'Varsayılan görsel'
             loading="lazy"
             style={{
                 display: 'block',
-                width: '1cm',
-                height: '1cm',
+                width: `${size.widthCm}cm`,
+                height: `${size.heightCm}cm`,
                 objectFit: 'cover',
                 borderRadius: '2px',
             }}

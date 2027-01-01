@@ -12,6 +12,7 @@ import useTableGrouping from '../hooks/useTableGrouping';
 import useTablePreferences from '../hooks/useTablePreferences';
 import { paginateRows, sortRows, toggleSort } from '../utils/tableUtils';
 import ActionButton from '../components/ActionButton';
+import ActiveCancelActions from '../components/ActiveCancelActions';
 import PageFilterView from '../components/PageFilterView';
 import PageViewTabs from '../components/PageViewTabs';
 
@@ -262,11 +263,15 @@ function CurrentDefinitionsPage({ kind: fixedKind }) {
                         <label style={{ display: 'block', marginTop: '12px', fontSize: '13px', fontWeight: 600, color: '#334155' }}>Tanım *
                             <input required maxLength={150} value={form.name} onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))} style={inputStyle} />
                         </label>
-                        <label style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: '14px 0 6px' }}><input type="checkbox" checked={!!form.isActive} onChange={(event) => setForm((current) => ({ ...current, isActive: event.target.checked, isDefault: event.target.checked ? current.isDefault : false }))} /> Aktif</label>
-                        <label style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: '6px 0 14px' }}><input type="checkbox" checked={!!form.isActive && !!form.isDefault} disabled={!form.isActive} onChange={(event) => setForm((current) => ({ ...current, isDefault: event.target.checked }))} /> Varsayılan</label>
+                        <ActiveCancelActions
+                            checked={!!form.isActive}
+                            onChange={(isActive) => setForm((current) => ({ ...current, isActive, isDefault: isActive ? current.isDefault : false }))}
+                            onCancel={() => setModalOpen(false)}
+                        >
+                            <label style={{ display: 'flex', alignItems: 'center', gap: '8px' }}><input type="checkbox" checked={!!form.isActive && !!form.isDefault} disabled={!form.isActive} onChange={(event) => setForm((current) => ({ ...current, isDefault: event.target.checked }))} /> Varsayılan</label>
+                        </ActiveCancelActions>
                         {error && <div role="alert" style={{ marginBottom: '12px', color: '#b91c1c' }}>{error}</div>}
                         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', borderTop: '1px solid #e2e8f0', paddingTop: '14px' }}>
-                            <ActionButton action="cancel" variant="secondary" onClick={() => setModalOpen(false)}>İptal</ActionButton>
                             <button type="submit" style={{ padding: '8px 16px', border: 0, borderRadius: '6px', background: '#2563eb', color: '#fff', fontWeight: 600 }}>Kaydet</button>
                         </div>
                     </form>

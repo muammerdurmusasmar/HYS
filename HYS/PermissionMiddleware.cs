@@ -38,6 +38,13 @@ public sealed class PermissionMiddleware(RequestDelegate next)
             return;
         }
 
+        if (context.Request.Path.Equals("/api/userpreferences/page-icon-sizes", StringComparison.OrdinalIgnoreCase) &&
+            (HttpMethods.IsGet(context.Request.Method) || HttpMethods.IsHead(context.Request.Method)))
+        {
+            await next(context);
+            return;
+        }
+
         if (HttpMethods.IsPost(context.Request.Method) &&
             context.Request.Path.Equals("/api/aiassistant/chat", StringComparison.OrdinalIgnoreCase))
         {

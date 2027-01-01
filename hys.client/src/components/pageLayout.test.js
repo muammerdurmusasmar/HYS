@@ -163,7 +163,7 @@ test('active status is consistently labeled Aktif across definition screens', as
 
     const externalConnections = await readFile(new URL('../pages/ExternalConnectionsPage.jsx', import.meta.url), 'utf8');
     assert.match(externalConnections, /className="hys-page-filter-field">Aktif<select/);
-    assert.match(externalConnections, /\/>\s*Aktif<\/label>/);
+    assert.match(externalConnections, /<ActiveCancelActions checked=\{form\.isActive\}/);
 });
 
 test('global navigation menus stay above full-page editors', async () => {
@@ -198,4 +198,55 @@ test('column visibility menu allows hiding the final visible column', async () =
     assert.match(menu, /if \(!draggedColumn\) return;/);
     assert.doesNotMatch(menu, /visibleCount\s*<=\s*1/);
     assert.match(menu, /onClick=\{\(\) => setHiddenColumns\(\(current\) => current\.filter\(\(key\) => key !== column\.key\)\)\}/);
+});
+
+test('edit forms place cancel before active controls through the shared component', async () => {
+    const actions = await readFile(new URL('./ActiveCancelActions.jsx', import.meta.url), 'utf8');
+    assert.match(actions, /ActionButton action="cancel"[\s\S]*<label[\s\S]*<input type="checkbox"/);
+
+    const pages = [
+        'CurrentDefinitionsPage.jsx',
+        'CurrentsPage.jsx',
+        'ExternalConnectionsPage.jsx',
+        'FinanceDefinitionListsPage.jsx',
+        'FinanceRatesPage.jsx',
+        'FinanceStatusDefinitionsPage.jsx',
+        'FinanceMovementsPage.jsx',
+        'FixedAssetDefinitionsPage.jsx',
+        'FixedAssetsPage.jsx',
+        'MaterialCatalogPage.jsx',
+        'MaterialGroupsPage.jsx',
+        'MaterialRecipesPage.jsx',
+        'MaterialScopesPage.jsx',
+        'MaterialSubgroupsPage.jsx',
+        'MaterialTypesPage.jsx',
+        'ItemsPage.jsx',
+        'PersonnelPage.jsx',
+        'SalesContractsPage.jsx',
+        'WarehousesPage.jsx',
+        'WorkOrderDefinitionsPage.jsx',
+    ];
+
+    for (const name of pages) {
+        const page = await readFile(new URL(`../pages/${name}`, import.meta.url), 'utf8');
+        assert.match(page, /ActiveCancelActions/, `${name} must use the shared cancel/active row`);
+    }
+});
+
+test('main-list icon sizes are configurable per page in centimeters', async () => {
+    const sizes = await readFile(new URL('../data/pageIconSizes.js', import.meta.url), 'utf8');
+    const icon = await readFile(new URL('./DefaultAttachmentIcon.jsx', import.meta.url), 'utf8');
+    const pageIconSizes = await import('../data/pageIconSizes.js');
+    const settings = await readFile(new URL('../pages/AppearanceSettingsPage.jsx', import.meta.url), 'utf8');
+
+    for (const pageId of ['currents', 'items', 'fixed-assets', 'personnel', 'warehouses']) {
+        assert.match(sizes, new RegExp(`['"]?${pageId}['"]?: \\{ widthCm: 1, heightCm: 1 \\}`));
+    }
+
+    assert.match(icon, /width: `\$\{size\.widthCm\}cm`/);
+    assert.match(icon, /height: `\$\{size\.heightCm\}cm`/);
+    assert.match(settings, /PAGE_ICON_SIZE_PAGES\.map/);
+    assert.match(settings, /PAGE_ICON_SIZES_API_URL/);
+    assert.match(settings, /İkon boyutlarını kaydet/);
+    assert.equal(pageIconSizes.getPageIconColumnMinWidth({ widthCm: 2 }), 84);
 });

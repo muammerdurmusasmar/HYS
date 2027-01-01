@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { apiFetch, localizeApiMessage } from '../apiClient';
 import { hasPermission } from '../auth/permissionAccess';
 import ActionButton from '../components/ActionButton';
+import ActiveCancelActions from '../components/ActiveCancelActions';
 import ListToolbarCount from '../components/ListToolbarCount';
 import EntityAttachments from '../components/EntityAttachments';
 import DefaultAttachmentIcon from '../components/DefaultAttachmentIcon';
@@ -229,7 +230,7 @@ function PersonnelPage() {
                                     <td style={cellStyle}>{person.pdksNumber || '-'}</td>
                                     <td style={cellStyle}>{person.name}</td>
                                     <td style={{ ...cellStyle, padding: '4px', textAlign: 'center' }}>
-                                        <DefaultAttachmentIcon src={person.defaultImageDataUrl} alt={`${person.name} görseli`} />
+                                        <DefaultAttachmentIcon src={person.defaultImageDataUrl} alt={`${person.name} görseli`} pageId="personnel" />
                                     </td>
                                     <td style={cellStyle}>{person.nationalId || '-'}</td>
                                     <td style={cellStyle}>{person.project || '-'}</td>
@@ -272,13 +273,9 @@ function PersonnelPage() {
                             {(canReadCompensation || canUpdateCompensation) && input('Net Aylık Ücret', 'netMonthlySalary', 'number', { min: 0, step: '0.01' })}
                             {(canReadCompensation || canUpdateCompensation) && input('Net Günlük Ücret', 'netDailyPay', 'number', { min: 0, step: '0.01' })}
                         </div>
-                        <label style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '16px', fontSize: '13px' }}>
-                            <input type="checkbox" checked={formData.isActive} onChange={(event) => updateForm('isActive', event.target.checked)} />
-                            Aktif
-                        </label>
+                        <ActiveCancelActions checked={formData.isActive} onChange={(isActive) => updateForm('isActive', isActive)} onCancel={() => setIsEditorOpen(false)} />
                         {editingId && <EntityAttachments entityType="personnel" entityId={editingId} permissionModule="personnel" embedded onSaveRef={attachmentSaveRef} />}
                         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '18px' }}>
-                            <ActionButton action="cancel" variant="secondary" onClick={() => setIsEditorOpen(false)}>İptal</ActionButton>
                             <button type="submit" style={{ padding: '9px 18px', background: '#2563eb', color: '#fff', border: 0, borderRadius: '6px', fontWeight: 600 }}>Kaydet</button>
                         </div>
                     </form>

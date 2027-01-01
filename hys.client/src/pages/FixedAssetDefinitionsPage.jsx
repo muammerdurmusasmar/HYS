@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { apiFetch, readApiError } from '../apiClient';
 import ActionButton from '../components/ActionButton';
+import ActiveCancelActions from '../components/ActiveCancelActions';
 import ListToolbarCount from '../components/ListToolbarCount';
 import { FIXED_ASSET_DEFINITION_SCREENS } from '../data/menuRegistry';
 
@@ -174,10 +175,9 @@ function FixedAssetDefinitionsPage({ kind = FIXED_ASSET_DEFINITION_SCREENS[0].ki
                                 </select>
                             </label>
                         )}
-                        <label style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px', fontSize: '13px', fontWeight: 600 }}><input type="checkbox" checked={form.isActive} onChange={(event) => setForm((current) => ({ ...current, isActive: event.target.checked }))} /> Aktif</label>
+                        <ActiveCancelActions checked={form.isActive} onChange={(isActive) => setForm((current) => ({ ...current, isActive }))} onCancel={() => setEditorOpen(false)} />
                         {error && <div role="alert" style={{ marginBottom: '12px', color: '#b91c1c', fontSize: '13px' }}>{error}</div>}
                         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', borderTop: '1px solid #e2e8f0', paddingTop: '14px' }}>
-                            <ActionButton action="cancel" variant="secondary" onClick={() => setEditorOpen(false)}>İptal</ActionButton>
                             <button type="submit" disabled={saving} style={{ ...BUTTON_STYLE, border: 0, background: '#2563eb', color: '#fff' }}>{saving ? 'Kaydediliyor…' : 'Kaydet'}</button>
                         </div>
                     </form>

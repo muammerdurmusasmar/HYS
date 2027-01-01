@@ -10,6 +10,7 @@ import { hasPermission } from '../auth/permissionAccess';
 import { getDefaultStatusDefinitionId } from '../utils/financeMovementDefaults';
 import { calculateFinanceLineAmount, withSelectedItemUnit } from '../utils/financeMovementLine';
 import ActionButton from '../components/ActionButton';
+import ActiveCancelActions from '../components/ActiveCancelActions';
 import PageFilterView, { PageFilterGroup } from '../components/PageFilterView';
 import PageViewTabs from '../components/PageViewTabs';
 import useColumnLayout from '../hooks/useColumnLayout';
@@ -571,8 +572,8 @@ export default function FinanceMovementsPage({ shortcutMap = { NEW_RECORD: 'Ctrl
         <FormField label="Teslim alan"><input value={form.deliveredTo} onChange={(event) => updateForm('deliveredTo', event.target.value)} /></FormField>
         <FormField label="Teslim tarihi"><input type="date" value={form.deliveredAt} onChange={(event) => updateForm('deliveredAt', event.target.value)} /></FormField>
         <FormField label="Açıklama"><input value={form.description} onChange={(event) => updateForm('description', event.target.value)} /></FormField>
-        <label className="finance-check"><input type="checkbox" checked={form.isActive} onChange={(event) => updateForm('isActive', event.target.checked)} /> Aktif</label>
       </div>
+      <ActiveCancelActions checked={form.isActive} onChange={(isActive) => updateForm('isActive', isActive)} onCancel={closeEditor} cancelLabel="Vazgeç" style={{ margin: '14px 0' }} />
       {balance && <div className="finance-summary finance-balance-preview">
         <span>Önceki TRY <b>{amount(balance.balanceTry)}</b></span><span>USD <b>{amount(balance.balanceUsd)}</b></span><span>HAS <b>{amount(balance.balanceHas)}</b></span>
       </div>}
@@ -594,8 +595,7 @@ export default function FinanceMovementsPage({ shortcutMap = { NEW_RECORD: 'Ctrl
           </div>
       {renderLineTable()}
       <footer className="finance-modal-footer">
-        <ActionButton action="cancel" variant="secondary" onClick={closeEditor}>Vazgeç</ActionButton>
-              <ActionButton action="save" variant="secondary" type="submit" disabled={saving || Boolean(form.lines.some((line) => line.inventoryDetailsRestricted || (line.affectsInventory && !canManageInventory)))}>{saving ? 'Kaydediliyor...' : 'Kaydet'}</ActionButton>
+        <ActionButton action="save" variant="secondary" type="submit" disabled={saving || Boolean(form.lines.some((line) => line.inventoryDetailsRestricted || (line.affectsInventory && !canManageInventory)))}>{saving ? 'Kaydediliyor...' : 'Kaydet'}</ActionButton>
       </footer>
     </form>
   );
@@ -795,8 +795,8 @@ export default function FinanceMovementsPage({ shortcutMap = { NEW_RECORD: 'Ctrl
               <FormField label="Teslim alan"><input value={form.deliveredTo} onChange={(event) => updateForm('deliveredTo', event.target.value)} /></FormField>
               <FormField label="Teslim tarihi"><input type="date" value={form.deliveredAt} onChange={(event) => updateForm('deliveredAt', event.target.value)} /></FormField>
               <FormField label="Açıklama"><input value={form.description} onChange={(event) => updateForm('description', event.target.value)} /></FormField>
-              <label className="finance-check"><input type="checkbox" checked={form.isActive} onChange={(event) => updateForm('isActive', event.target.checked)} /> Aktif</label>
             </div>
+            <ActiveCancelActions checked={form.isActive} onChange={(isActive) => updateForm('isActive', isActive)} onCancel={closeEditor} cancelLabel="Vazgeç" />
             {balance && <div className="finance-summary finance-balance-preview">
               <span>Önceki TRY <b>{amount(balance.balanceTry)}</b></span><span>USD <b>{amount(balance.balanceUsd)}</b></span><span>HAS <b>{amount(balance.balanceHas)}</b></span>
             </div>}
@@ -818,7 +818,6 @@ export default function FinanceMovementsPage({ shortcutMap = { NEW_RECORD: 'Ctrl
                       </div>
             {renderLineTable()}
             <footer className="finance-modal-footer">
-              <ActionButton action="cancel" variant="secondary" onClick={closeEditor}>Vazgeç</ActionButton>
               <ActionButton action="save" variant="secondary" type="submit" disabled={saving || Boolean(form.lines.some((line) => line.inventoryDetailsRestricted || (line.affectsInventory && !canManageInventory)))}>{saving ? 'Kaydediliyor...' : 'Kaydet'}</ActionButton>
             </footer>
           </form>

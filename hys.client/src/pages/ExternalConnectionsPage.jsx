@@ -3,6 +3,7 @@ import DefinitionExcelTransfer from '../components/DefinitionExcelTransfer';
 import { useEffect, useState } from 'react';
 import { hasPermission } from '../auth/permissionAccess';
 import ActionButton from '../components/ActionButton';
+import ActiveCancelActions from '../components/ActiveCancelActions';
 import PageFilterView from '../components/PageFilterView';
 import PageViewTabs from '../components/PageViewTabs';
 
@@ -342,10 +343,9 @@ function ExternalConnectionsPage() {
                             </>
                         )}
 
-                        <label style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: '10px 0 18px', fontSize: '13px' }}><input type="checkbox" checked={form.isActive} onChange={(event) => setForm((current) => ({ ...current, isActive: event.target.checked }))} /> Aktif</label>
+                        <ActiveCancelActions checked={form.isActive} onChange={(isActive) => setForm((current) => ({ ...current, isActive }))} onCancel={() => setIsEditorOpen(false)} />
                         {error && <div role="alert" style={{ padding: '9px', marginBottom: '12px', borderRadius: '6px', background: '#fee2e2', color: '#991b1b', fontSize: '13px' }}>{error}</div>}
                         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', borderTop: '1px solid #e2e8f0', paddingTop: '14px' }}>
-                            <ActionButton action="cancel" variant="secondary" onClick={() => setIsEditorOpen(false)}>İptal</ActionButton>
                             <button type="submit" disabled={saving || (form.id ? !hasPermission('integrations.update') : !hasPermission('integrations.create'))} style={primaryButtonStyle}>{saving ? 'Kaydediliyor…' : 'Kaydet'}</button>
                         </div>
                     </form>

@@ -3,6 +3,7 @@ import { apiFetch, localizeApiMessage } from '../apiClient';
 import DefinitionExcelTransfer from '../components/DefinitionExcelTransfer';
 import { hasPermission } from '../auth/permissionAccess';
 import ActionButton from '../components/ActionButton';
+import ActiveCancelActions from '../components/ActiveCancelActions';
 import ColumnGroupingBar from '../components/ColumnGroupingBar';
 import ColumnVisibilityMenu from '../components/ColumnVisibilityMenu';
 import ListToolbarCount from '../components/ListToolbarCount';
@@ -374,10 +375,9 @@ export default function MaterialGroupsPage({ shortcutMap = {}, isShortcutModalOp
                         </label>
                         <label style={{ display: 'grid', gap: 5 }}>Kodu *<input autoFocus required maxLength={40} value={form.code} onChange={(event) => setForm((current) => ({ ...current, code: event.target.value }))} style={INPUT_STYLE} /></label>
                         <label style={{ display: 'grid', gap: 5 }}>Tanımı *<input required maxLength={150} value={form.name} onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))} style={INPUT_STYLE} /></label>
-                        <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}><input type="checkbox" checked={form.isActive} onChange={(event) => setForm((current) => ({ ...current, isActive: event.target.checked }))} />Aktif</label>
+                        <ActiveCancelActions checked={form.isActive} onChange={(isActive) => setForm((current) => ({ ...current, isActive }))} onCancel={() => setIsEditorOpen(false)} cancelLabel="İptal (Esc)" />
                         {error && <div role="alert" style={{ color: '#991b1b', background: '#fee2e2', borderRadius: 6, padding: 10 }}>{error}</div>}
                         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
-                            <ActionButton action="cancel" variant="secondary" onClick={() => setIsEditorOpen(false)}>İptal (Esc)</ActionButton>
                             <ActionButton action="save" type="submit">Kaydet ({shortcutMap.SAVE_RECORD || 'Ctrl+S'})</ActionButton>
                         </div>
                     </form>

@@ -11,6 +11,7 @@ import { hasPermission } from '../auth/permissionAccess';
 import useTableGrouping from '../hooks/useTableGrouping';
 import { paginateRows, sortRows, toggleSort } from '../utils/tableUtils';
 import ActionButton from '../components/ActionButton';
+import ActiveCancelActions from '../components/ActiveCancelActions';
 import PageFilterView from '../components/PageFilterView';
 import PageViewTabs from '../components/PageViewTabs';
 
@@ -197,9 +198,9 @@ function SalesContractsPage() {
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '20px', marginBottom: '8px' }}><h3 style={{ margin: 0, fontSize: '15px' }}>Birim Fiyat Listesi</h3><ActionButton action="add" onClick={() => setForm((current) => ({ ...current, unitPrices: [...current.unitPrices, EMPTY_PRICE()] }))}>Satır Ekle</ActionButton></div>
                     <div style={{ overflowX: 'auto' }}><table style={{ width: '100%', minWidth: '650px', borderCollapse: 'collapse' }}><thead><tr style={{ background: '#f1f5f9' }}>{['Kod', 'Açıklama', 'Birim', `Birim Fiyat (${form.currencyCode || 'TRY'})`, ''].map((label) => <th key={label} style={{ padding: '7px', textAlign: 'left', fontSize: '12px' }}>{label}</th>)}</tr></thead><tbody>{form.unitPrices.map((price, index) => <tr key={`${index}-${price.id || 'new'}`}><td style={{ padding: '4px' }}><input required maxLength={40} value={price.code} onChange={(event) => updatePrice(index, 'code', event.target.value)} style={INPUT} /></td><td style={{ padding: '4px' }}><input required maxLength={200} value={price.description} onChange={(event) => updatePrice(index, 'description', event.target.value)} style={INPUT} /></td><td style={{ padding: '4px' }}><input required maxLength={30} value={price.unit} onChange={(event) => updatePrice(index, 'unit', event.target.value)} style={INPUT} /></td><td style={{ padding: '4px' }}><input required type="number" min="0" step="0.01" value={price.unitPrice} onChange={(event) => updatePrice(index, 'unitPrice', event.target.value)} style={INPUT} /></td><td style={{ padding: '4px' }}><ActionButton action="delete" variant="danger" disabled={form.unitPrices.length <= 1} onClick={() => setForm((current) => ({ ...current, unitPrices: current.unitPrices.filter((_, rowIndex) => rowIndex !== index) }))}>Sil</ActionButton></td></tr>)}</tbody></table></div>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: '14px 0' }}><input type="checkbox" checked={form.isActive} onChange={(event) => setForm((current) => ({ ...current, isActive: event.target.checked }))} /> Aktif</label>
+                    <ActiveCancelActions checked={form.isActive} onChange={(isActive) => setForm((current) => ({ ...current, isActive }))} onCancel={() => setModalOpen(false)} />
                     {error && <div role="alert" style={{ color: '#b91c1c', marginBottom: '12px', fontSize: '13px' }}>{error}</div>}
-                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', borderTop: '1px solid #e2e8f0', paddingTop: '14px' }}><ActionButton action="cancel" variant="secondary" onClick={() => setModalOpen(false)}>İptal</ActionButton><button type="submit" disabled={saving} style={{ ...BUTTON, border: 0, background: '#2563eb', color: '#fff' }}>{saving ? 'Kaydediliyor…' : 'Kaydet'}</button></div>
+                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', borderTop: '1px solid #e2e8f0', paddingTop: '14px' }}><button type="submit" disabled={saving} style={{ ...BUTTON, border: 0, background: '#2563eb', color: '#fff' }}>{saving ? 'Kaydediliyor…' : 'Kaydet'}</button></div>
                 </form>
             </div>}
         </div>

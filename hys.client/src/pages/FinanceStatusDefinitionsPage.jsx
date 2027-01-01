@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { apiFetch, getApiErrorMessage, readApiJson } from '../apiClient';
 import DefinitionExcelTransfer from '../components/DefinitionExcelTransfer';
 import ActionButton from '../components/ActionButton';
+import ActiveCancelActions from '../components/ActiveCancelActions';
 import ColumnVisibilityMenu from '../components/ColumnVisibilityMenu';
 import ColumnGroupingBar from '../components/ColumnGroupingBar';
 import { SortableTh } from '../components/PaginationBar';
@@ -207,17 +208,18 @@ export default function FinanceStatusDefinitionsPage({ shortcutMap = { NEW_RECOR
                             <input type="checkbox" checked={form.isDefault} onChange={(event) => setForm((current) => ({ ...current, isDefault: event.target.checked }))} />
                             Varsayılan durum
                         </label>
-                        <label style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '10px' }}>
-                            <input type="checkbox" checked={form.isActive} onChange={(event) => setForm((current) => ({
+                        <ActiveCancelActions
+                            checked={form.isActive}
+                            onChange={(isActive) => setForm((current) => ({
                                 ...current,
-                                isActive: event.target.checked,
-                                isDefault: event.target.checked ? current.isDefault : false,
-                            }))} />
-                            Aktif
-                        </label>
+                                isActive,
+                                isDefault: isActive ? current.isDefault : false,
+                            }))}
+                            onCancel={() => setModalOpen(false)}
+                            cancelLabel="Vazgeç"
+                        />
                         {error && <div role="alert" style={{ marginTop: '12px', color: '#b91c1c' }}>{error}</div>}
                         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '18px', borderTop: '1px solid #e2e8f0', paddingTop: '14px' }}>
-                            <ActionButton action="cancel" variant="secondary" onClick={() => setModalOpen(false)}>Vazgeç</ActionButton>
                             <ActionButton action="save" variant="secondary" type="submit">Kaydet</ActionButton>
                         </div>
                     </form>
