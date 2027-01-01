@@ -21,12 +21,12 @@ test('Malzeme menu exposes the screenshot navigation labels', () => {
         malzeme.children
             .filter((child) => child.id)
             .map((child) => child.label),
-        ['Malzeme Listesi', 'Malzeme Hareket Listesi', '06 ÖzelKod Tanımları']
+        ['Malzeme Listesi', 'Malzeme Hareket Listesi']
     );
 
-    const specialCodesIndex = malzeme.children.findIndex((child) => child.id === 'material-special-codes');
     const definitionsIndex = malzeme.children.findIndex((child) => child.key === 'malzeme-tanimlar');
-    assert.ok(specialCodesIndex < definitionsIndex);
+    assert.ok(!malzeme.children.some((child) => child.id === 'material-special-codes'));
+    assert.ok(definitionsIndex >= 0);
 
     const definitions = malzeme.children.find((child) => child.key === 'malzeme-tanimlar');
     assert.deepEqual(definitions.screens.map((screen) => screen.label), [
@@ -34,6 +34,7 @@ test('Malzeme menu exposes the screenshot navigation labels', () => {
         '03 Kapsam Listesi',
         '04 Grup Listesi',
         '05 Alt Grup Listesi',
+        '06 ÖzelKod Tanımları',
         '07 Reçete Listesi',
         '08 Malzeme Türü Listesi',
         '09 Kategori Listesi',

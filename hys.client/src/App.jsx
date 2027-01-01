@@ -38,7 +38,7 @@ import FinanceRatesPage from './pages/FinanceRatesPage';
 import MaterialRecipesPage from './pages/MaterialRecipesPage';
 import { apiFetch, clearAccessToken, getAccessToken, readApiError } from './apiClient';
 import { setCurrentPermissions } from './auth/permissionAccess';
-import { getScreenById, MENU_TREE, READY_SCREENS, WORK_ORDER_DEFINITION_SCREENS, CURRENT_DEFINITION_SCREENS, FINANCE_DEFINITION_SCREENS, FIXED_ASSET_DEFINITION_SCREENS, MATERIAL_DEFINITION_SCREENS, MATERIAL_REPORT_SCREENS, MATERIAL_SPECIAL_CODE_SCREEN, resolveMenuLayout } from './data/menuRegistry';
+import { getScreenById, MENU_TREE, READY_SCREENS, WORK_ORDER_DEFINITION_SCREENS, CURRENT_DEFINITION_SCREENS, FINANCE_DEFINITION_SCREENS, FIXED_ASSET_DEFINITION_SCREENS, MATERIAL_DEFINITION_SCREENS, MATERIAL_REPORT_SCREENS, resolveMenuLayout } from './data/menuRegistry';
 import ActionButton from './components/ActionButton';
 
 const SHORTCUTS_URL = 'https://localhost:7027/api/shortcuts';
@@ -817,19 +817,8 @@ function App() {
                                 <span>{screen.label}</span>
                             </button>
                         ))}
-                        {[MATERIAL_SPECIAL_CODE_SCREEN].filter((screen) => canOpenScreen(screen.id)).map((screen) => (
-                            <button
-                                key={screen.id}
-                                type="button"
-                                onClick={() => handleScreenClick(screen)}
-                                style={{ width: '100%', display: 'flex', alignItems: 'center', gap: '9px', padding: '9px 10px', border: 0, background: 'transparent', color: '#1e293b', borderRadius: '5px', cursor: 'pointer', textAlign: 'left', fontSize: '13px' }}
-                            >
-                                <span aria-hidden="true">🏷</span>
-                                <span>{screen.label}</span>
-                            </button>
-                        ))}
                         {[
-                            { key: 'definitions', label: 'Tanımlar', icon: '📁', screens: MATERIAL_DEFINITION_SCREENS.filter((screen) => screen.id !== MATERIAL_SPECIAL_CODE_SCREEN.id) },
+                            { key: 'definitions', label: 'Tanımlar', icon: '📁', screens: MATERIAL_DEFINITION_SCREENS },
                             { key: 'reports', label: 'Raporlar', icon: '📊', screens: MATERIAL_REPORT_SCREENS },
                         ].filter((section) => section.screens.some((screen) => canOpenScreen(screen.id))).map((section) => (
                             <button
@@ -860,7 +849,7 @@ function App() {
                             >
                                 {[
                                     ...topMaterialFlyout === 'definitions'
-                                        ? MATERIAL_DEFINITION_SCREENS.filter((screen) => screen.id !== MATERIAL_SPECIAL_CODE_SCREEN.id)
+                                        ? MATERIAL_DEFINITION_SCREENS
                                         : MATERIAL_REPORT_SCREENS,
                                 ].filter((screen) => canOpenScreen(screen.id)).map((screen) => (
                                     <button

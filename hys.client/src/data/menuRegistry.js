@@ -83,14 +83,11 @@ export const MENU_TREE = [
         children: [
             { id: 'items', label: 'Malzeme Listesi', icon: '📋', permission: 'items.menu', ready: true, favorite: true, aliases: ['malzeme kartları', 'malzemeler', 'stok kartları'] },
             { id: 'stock-movements', label: 'Malzeme Hareket Listesi', icon: '🔄', permission: 'stock-movements.menu', ready: true, favorite: true, aliases: ['stok hareketleri', 'hareket fişleri'] },
-            { ...MATERIAL_SPECIAL_CODE_SCREEN, icon: '🏷' },
             {
                 key: 'malzeme-tanimlar',
                 label: 'Tanımlar',
                 icon: '📁',
-                screens: MATERIAL_DEFINITION_SCREENS
-                    .filter((screen) => screen.id !== MATERIAL_SPECIAL_CODE_SCREEN.id)
-                    .map((screen) => ({ ...screen, favorite: screen.ready ? true : false })),
+                screens: MATERIAL_DEFINITION_SCREENS.map((screen) => ({ ...screen, favorite: screen.ready ? true : false })),
             },
             {
                 key: 'malzeme-raporlar',
