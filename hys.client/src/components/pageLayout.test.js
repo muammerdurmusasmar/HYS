@@ -191,3 +191,11 @@ test('finance, current, and work-order lists use shared column controls', async 
         assert.match(page, /onResizeStart=/, `${name} must allow resizing column headers`);
     }
 });
+
+test('column visibility menu allows hiding the final visible column', async () => {
+    const menu = await readFile(new URL('./ColumnVisibilityMenu.jsx', import.meta.url), 'utf8');
+
+    assert.match(menu, /if \(!draggedColumn\) return;/);
+    assert.doesNotMatch(menu, /visibleCount\s*<=\s*1/);
+    assert.match(menu, /onClick=\{\(\) => setHiddenColumns\(\(current\) => current\.filter\(\(key\) => key !== column\.key\)\)\}/);
+});

@@ -21,14 +21,13 @@ function ColumnVisibilityMenu({ columns, hiddenColumns, setHiddenColumns, dragge
         return () => document.removeEventListener('mousedown', closeOnOutsideClick);
     }, []);
 
-    const visibleCount = columns.length - hiddenColumns.length;
     const hidden = columns
         .filter((column) => hiddenColumns.includes(column.key))
         .sort((a, b) => a.label.localeCompare(b.label, 'tr'));
 
     const hideDraggedColumn = (event) => {
         event.preventDefault();
-        if (!draggedColumn || visibleCount <= 1) return;
+        if (!draggedColumn) return;
         setHiddenColumns((current) => current.includes(draggedColumn) ? current : [...current, draggedColumn]);
         setDraggedColumn(null);
     };
