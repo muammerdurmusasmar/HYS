@@ -45,12 +45,15 @@ public sealed class CurrentsController(AppDbContext db) : ControllerBase
         var error = await ValidateAsync(request, null, cancellationToken);
         if (error is not null) return BadRequest(error);
 
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         var current = new CurrentAccount();
         Apply(current, request);
         await SetPaymentNamesAsync(current, request, cancellationToken);
         current.CreatedAtUtc = DateTime.UtcNow;
         db.CurrentAccounts.Add(current);
         await db.SaveChangesAsync(cancellationToken);
+        await SaveBankAccountsAsync(current.Id, request.BankAccounts, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
 
         var saved = await QueryCurrents().SingleAsync(item => item.Id == current.Id, cancellationToken);
         return CreatedAtAction(nameof(GetAll), new { id = current.Id }, ToDto(saved));
@@ -68,9 +71,12 @@ public sealed class CurrentsController(AppDbContext db) : ControllerBase
         var error = await ValidateAsync(request, id, cancellationToken);
         if (error is not null) return BadRequest(error);
 
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         Apply(current, request);
         await SetPaymentNamesAsync(current, request, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
+        await SaveBankAccountsAsync(id, request.BankAccounts, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
 
         var saved = await QueryCurrents().SingleAsync(item => item.Id == id, cancellationToken);
         return Ok(ToDto(saved));
@@ -81,8 +87,11 @@ public sealed class CurrentsController(AppDbContext db) : ControllerBase
             .AsNoTracking()
             .Include(current => current.Type)
             .Include(current => current.Category)
+            .Include(current => current.Activity)
             .Include(current => current.PaymentMethod)
-            .Include(current => current.PaymentTerm);
+            .Include(current => current.PaymentTerm)
+            .Include(current => current.BankAccounts)
+                .ThenInclude(account => account.BankDefinition);
 
     private async Task<string?> ValidateAsync(
         SaveCurrentAccountRequest request,
@@ -108,13 +117,137 @@ public sealed class CurrentsController(AppDbContext db) : ControllerBase
             return "Seçilen cari tipi bulunamadı veya kullanım dışı.";
         if (!await IsActiveDefinitionAsync(request.CategoryId, "category", cancellationToken))
             return "Seçilen cari kategorisi bulunamadı veya kullanım dışı.";
+        if (!await IsActiveDefinitionAsync(request.ActivityId, "activity", cancellationToken) &&
+            (excludedId is null || !await db.CurrentAccounts.AnyAsync(
+                current => current.Id == excludedId && current.ActivityId == request.ActivityId,
+                cancellationToken)))
+            return "Seçilen faaliyet bulunamadı veya kullanım dışı.";
         if (!await IsActiveDefinitionAsync(request.PaymentMethodId, "payment-method", cancellationToken))
             return "Seçilen ödeme şekli bulunamadı veya kullanım dışı.";
         if (!await IsActiveDefinitionAsync(request.PaymentTermId, "payment-term", cancellationToken))
             return "Seçilen ödeme vadesi bulunamadı veya kullanım dışı.";
 
+        var bankAccountError = await ValidateBankAccountsAsync(request.BankAccounts, excludedId, cancellationToken);
+        if (bankAccountError is not null) return bankAccountError;
+
         return null;
     }
+
+    private async Task<string?> ValidateBankAccountsAsync(
+        IReadOnlyCollection<SaveCurrentBankAccountRequest>? requestedAccounts,
+        int? currentId,
+        CancellationToken cancellationToken)
+    {
+        if (requestedAccounts is null) return null;
+
+        var accounts = requestedAccounts.Where(account => !IsEmpty(account)).ToList();
+        if (accounts.Count(account => account.IsDefault) > 1)
+            return "Bir cari için yalnızca bir banka hesabı varsayılan seçilebilir.";
+
+        var duplicateIds = accounts.Where(account => account.Id is not null)
+            .GroupBy(account => account.Id)
+            .Any(group => group.Count() > 1);
+        if (duplicateIds) return "Aynı banka hesabı birden fazla kez gönderilemez.";
+
+        var existingIds = accounts.Where(account => account.Id is not null)
+            .Select(account => account.Id!.Value)
+            .ToArray();
+        var existingBankDefinitionsByAccount = new Dictionary<int, int>();
+        if (existingIds.Length > 0)
+        {
+            if (currentId is null) return "Yeni cari için mevcut banka hesabı kullanılamaz.";
+            existingBankDefinitionsByAccount = await db.CurrentBankAccounts
+                .Where(account => existingIds.Contains(account.Id) && account.CurrentId == currentId)
+                .ToDictionaryAsync(account => account.Id, account => account.BankDefinitionId, cancellationToken);
+            if (existingBankDefinitionsByAccount.Count != existingIds.Length)
+                return "Banka hesabı bu cari kaydına ait değil.";
+        }
+
+        if (accounts.Any(account =>
+                account.BankDefinitionId is null &&
+                (!string.IsNullOrWhiteSpace(account.BranchName) ||
+                 !string.IsNullOrWhiteSpace(account.AccountNumber) ||
+                 !string.IsNullOrWhiteSpace(account.Iban) ||
+                 !string.IsNullOrWhiteSpace(account.CurrencyCode) ||
+                 account.IsDefault)))
+            return "Banka bilgisi girilen her satırda banka seçilmelidir.";
+
+        var bankIds = accounts.Where(account => account.BankDefinitionId is not null)
+            .Select(account => account.BankDefinitionId!.Value)
+            .Distinct()
+            .ToArray();
+        if (bankIds.Length == 0) return null;
+
+        var activeBankIds = await db.FinanceDefinitions
+            .Where(definition =>
+                bankIds.Contains(definition.Id) &&
+                definition.Kind == FinanceDefinitionKinds.Bank &&
+                definition.IsActive)
+            .Select(definition => definition.Id)
+            .ToListAsync(cancellationToken);
+        var inactiveExistingBankIds = accounts
+            .Where(account =>
+                account.Id is not null &&
+                existingBankDefinitionsByAccount.TryGetValue(account.Id.Value, out var existingBankId) &&
+                existingBankId == account.BankDefinitionId)
+            .Select(account => account.BankDefinitionId!.Value)
+            .Distinct()
+            .ToArray();
+        if (bankIds.Except(activeBankIds.Concat(inactiveExistingBankIds)).Any())
+            return "Seçilen banka tanımı bulunamadı veya kullanım dışı.";
+
+        return null;
+    }
+
+    private async Task SaveBankAccountsAsync(
+        int currentId,
+        IReadOnlyCollection<SaveCurrentBankAccountRequest>? requestedAccounts,
+        CancellationToken cancellationToken)
+    {
+        if (requestedAccounts is null) return;
+
+        var accounts = requestedAccounts.Where(account => !IsEmpty(account)).ToList();
+        var existingAccounts = await db.CurrentBankAccounts
+            .Where(account => account.CurrentId == currentId)
+            .ToListAsync(cancellationToken);
+        var requestedIds = accounts.Where(account => account.Id is not null)
+            .Select(account => account.Id!.Value)
+            .ToHashSet();
+
+        var removedAccounts = existingAccounts.Where(account => !requestedIds.Contains(account.Id)).ToList();
+        db.CurrentBankAccounts.RemoveRange(removedAccounts);
+        var existingDefault = existingAccounts.SingleOrDefault(account => account.IsDefault);
+        var requestedDefault = accounts.SingleOrDefault(account => account.IsDefault);
+        if (existingDefault is not null && requestedDefault?.Id != existingDefault.Id)
+        {
+            existingDefault.IsDefault = false;
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        foreach (var request in accounts)
+        {
+            var account = request.Id is null
+                ? new CurrentBankAccount { CurrentId = currentId }
+                : existingAccounts.Single(existing => existing.Id == request.Id.Value);
+            account.BankDefinitionId = request.BankDefinitionId!.Value;
+            account.BranchName = Clean(request.BranchName);
+            account.AccountNumber = Clean(request.AccountNumber);
+            account.Iban = Clean(request.Iban)?.Replace(" ", string.Empty, StringComparison.Ordinal);
+            account.CurrencyCode = Clean(request.CurrencyCode)?.ToUpperInvariant();
+            account.IsDefault = request.IsDefault;
+            if (request.Id is null) db.CurrentBankAccounts.Add(account);
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    private static bool IsEmpty(SaveCurrentBankAccountRequest account) =>
+        account.BankDefinitionId is null &&
+        string.IsNullOrWhiteSpace(account.BranchName) &&
+        string.IsNullOrWhiteSpace(account.AccountNumber) &&
+        string.IsNullOrWhiteSpace(account.Iban) &&
+        string.IsNullOrWhiteSpace(account.CurrencyCode) &&
+        !account.IsDefault;
 
     private async Task<bool> IsActiveDefinitionAsync(int? id, string kind, CancellationToken cancellationToken) =>
         id is null || await db.CurrentDefinitions.AnyAsync(
@@ -127,6 +260,7 @@ public sealed class CurrentsController(AppDbContext db) : ControllerBase
         current.Name = request.Name!.Trim();
         current.TypeId = request.TypeId;
         current.CategoryId = request.CategoryId;
+        current.ActivityId = request.ActivityId;
         current.PaymentMethodId = request.PaymentMethodId;
         current.PaymentTermId = request.PaymentTermId;
         current.TaxNumber = Clean(request.TaxNumber);
@@ -177,6 +311,8 @@ public sealed class CurrentsController(AppDbContext db) : ControllerBase
             ToDefinitionDto(current.Type),
             current.CategoryId,
             ToDefinitionDto(current.Category),
+            current.ActivityId,
+            ToDefinitionDto(current.Activity),
             current.PaymentMethodId,
             ToDefinitionDto(current.PaymentMethod),
             current.PaymentMethodName,
@@ -197,7 +333,21 @@ public sealed class CurrentsController(AppDbContext db) : ControllerBase
             current.ResponsibleName,
             current.Section,
             current.IsActive,
-            current.CreatedAtUtc);
+            current.CreatedAtUtc,
+            BankAccounts: current.BankAccounts
+                .OrderByDescending(account => account.IsDefault)
+                .ThenBy(account => account.Id)
+                .Select(account => new CurrentBankAccountDto(
+                    account.Id,
+                    account.BankDefinitionId,
+                    account.BankDefinition.Code,
+                    account.BankDefinition.Name,
+                    account.BranchName,
+                    account.AccountNumber,
+                    account.Iban,
+                    account.CurrencyCode,
+                    account.IsDefault))
+                .ToArray());
 
     private static CurrentDefinitionDto? ToDefinitionDto(CurrentDefinition? definition) =>
         definition is null ? null : new CurrentDefinitionDto(definition.Id, definition.Kind, definition.Code, definition.Name);
@@ -239,10 +389,35 @@ public sealed record SaveCurrentAccountRequest(
     string? ResponsibleName,
     [property: MaxLength(100)]
     string? Section,
-    bool IsActive);
+    bool IsActive,
+    int? ActivityId = null,
+    IReadOnlyCollection<SaveCurrentBankAccountRequest>? BankAccounts = null);
+
+public sealed record SaveCurrentBankAccountRequest(
+    int? Id,
+    int? BankDefinitionId,
+    [property: MaxLength(150)]
+    string? BranchName,
+    [property: MaxLength(50)]
+    string? AccountNumber,
+    [property: MaxLength(34)]
+    string? Iban,
+    [property: MaxLength(3)]
+    string? CurrencyCode,
+    bool IsDefault);
 
 public sealed record CurrentDefinitionDto(int Id, string Kind, string Code, string Name);
 public sealed record CurrentLookupDto(int Id, string Code, string Name);
+public sealed record CurrentBankAccountDto(
+    int Id,
+    int BankDefinitionId,
+    string BankCode,
+    string BankName,
+    string? BranchName,
+    string? AccountNumber,
+    string? Iban,
+    string? CurrencyCode,
+    bool IsDefault);
 public sealed record CurrentAccountDto(
     int Id,
     string Code,
@@ -251,6 +426,8 @@ public sealed record CurrentAccountDto(
     CurrentDefinitionDto? Type,
     int? CategoryId,
     CurrentDefinitionDto? Category,
+    int? ActivityId,
+    CurrentDefinitionDto? Activity,
     int? PaymentMethodId,
     CurrentDefinitionDto? PaymentMethod,
     string? PaymentMethodName,
@@ -272,4 +449,5 @@ public sealed record CurrentAccountDto(
     string? Section,
     bool IsActive,
     DateTime CreatedAtUtc,
-    string? DefaultImageDataUrl = null);
+    string? DefaultImageDataUrl = null,
+    IReadOnlyCollection<CurrentBankAccountDto>? BankAccounts = null);

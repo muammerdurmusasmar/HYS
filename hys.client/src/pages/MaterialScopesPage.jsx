@@ -10,7 +10,9 @@ import ListToolbarCount from '../components/ListToolbarCount';
 import GroupedTableRows from '../components/GroupedTableRows';
 import PageFilterView from '../components/PageFilterView';
 import PageViewTabs from '../components/PageViewTabs';
+import ExistingDataSelect from '../components/ExistingDataSelect';
 import PaginationBar, { SortableTh } from '../components/PaginationBar';
+import { getExistingDataOptions } from '../components/existingDataOptions';
 import useTableGrouping from '../hooks/useTableGrouping';
 import useTablePreferences from '../hooks/useTablePreferences';
 import { paginateRows, sortRows, toggleSort } from '../utils/tableUtils';
@@ -187,7 +189,7 @@ export default function MaterialScopesPage({ shortcutMap = {}, isShortcutModalOp
         };
         return Object.entries(filters).every(([key, value]) =>
             String(values[key] ?? '').toLocaleLowerCase('tr-TR')
-                .includes(value.trim().toLocaleLowerCase('tr-TR'))
+                === value.trim().toLocaleLowerCase('tr-TR')
         );
     });
     const sortedRows = sortRows(filteredRows, sortConfig, (row, key) =>
@@ -270,11 +272,13 @@ export default function MaterialScopesPage({ shortcutMap = {}, isShortcutModalOp
                 {COLUMNS.map((column) => (
                     <label className="hys-page-filter-field" key={column.key}>
                         {column.label}
-                        {column.key === 'isActive'
-                            ? <select value={filters.status} onChange={(event) => setFilter('status', event.target.value)}>
-                                <option value="">Tümü</option><option value="Aktif">Aktif</option><option value="Pasif">Pasif</option>
-                            </select>
-                            : <input value={filters[column.filterKey]} onChange={(event) => setFilter(column.filterKey, event.target.value)} />}
+                        {column.key === 'id'
+                            ? <input type="number" value={filters.id} onChange={(event) => setFilter('id', event.target.value)} />
+                            : <ExistingDataSelect
+                                value={filters[column.filterKey]}
+                                options={getExistingDataOptions(rows, column.value)}
+                                onChange={(value) => setFilter(column.filterKey, value)}
+                            />}
                     </label>
                 ))}
             </PageFilterView>
@@ -345,14 +349,17 @@ export default function MaterialScopesPage({ shortcutMap = {}, isShortcutModalOp
                 <section style={{ width: 'min(560px, 92vw)', maxHeight: '92vh', overflowY: 'auto', padding: 24, borderRadius: 12, background: '#fff', color: '#1e293b', boxShadow: '0 12px 32px rgba(0,0,0,.2)' }}>
                     <h2 style={{ margin: '0 0 18px', paddingBottom: 12, borderBottom: '1px solid #e2e8f0' }}>{editingId === null ? 'Yeni Kapsam' : `Kapsamı Düzenle (ID: ${editingId})`}</h2>
                     <form ref={formRef} onSubmit={save} style={{ display: 'grid', gap: 14 }}>
+                        <ActiveCancelActions
+                            submitAction={<ActionButton action="save" type="submit">Kaydet ({shortcutMap.SAVE_RECORD || 'Ctrl+S'})</ActionButton>}
+                            checked={form.isActive}
+                            onChange={(isActive) => setForm((current) => ({ ...current, isActive }))}
+                            onCancel={() => setIsEditorOpen(false)}
+                            cancelLabel="İptal (Esc)"
+                        />
                         {editingId !== null && <label style={{ display: 'grid', gap: 5 }}>ID<input value={editingId} readOnly style={{ ...INPUT_STYLE, background: '#f1f5f9' }} /></label>}
                         <label style={{ display: 'grid', gap: 5 }}>Kodu *<input autoFocus required maxLength={40} value={form.code} onChange={(event) => setForm((current) => ({ ...current, code: event.target.value }))} style={INPUT_STYLE} /></label>
                         <label style={{ display: 'grid', gap: 5 }}>Tanımı *<input required maxLength={150} value={form.name} onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))} style={INPUT_STYLE} /></label>
-                        <ActiveCancelActions checked={form.isActive} onChange={(isActive) => setForm((current) => ({ ...current, isActive }))} onCancel={() => setIsEditorOpen(false)} cancelLabel="İptal (Esc)" />
                         {error && <div role="alert" style={{ color: '#991b1b', background: '#fee2e2', borderRadius: 6, padding: 10 }}>{error}</div>}
-                        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
-                            <ActionButton action="save" type="submit">Kaydet ({shortcutMap.SAVE_RECORD || 'Ctrl+S'})</ActionButton>
-                        </div>
                     </form>
                 </section>
             </div>}

@@ -98,7 +98,7 @@ const CONFIGS = {
         permission: 'currents.create',
         title: 'Cari tanımları',
         endpoint: `${API_ROOT}/current-definitions`,
-        fields: fields(['kind', 'Tanım Türü (type/category/payment-method/payment-term)', true], ['code', 'Kod', true], ['name', 'Tanım Adı', true], ['isActive', 'Aktif (Evet/Hayır)', false, 'boolean', true]),
+        fields: fields(['kind', 'Tanım Türü (type/category/payment-method/payment-term/activity)', true], ['code', 'Kod', true], ['name', 'Tanım Adı', true], ['isActive', 'Aktif (Evet/Hayır)', false, 'boolean', true]),
     },
     'finance-status-definitions': {
         permission: 'finance.create',

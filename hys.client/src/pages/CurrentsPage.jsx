@@ -17,17 +17,25 @@ import ActionButton from '../components/ActionButton';
 import ActiveCancelActions from '../components/ActiveCancelActions';
 import PageFilterView from '../components/PageFilterView';
 import PageViewTabs from '../components/PageViewTabs';
+import ExistingDataSelect from '../components/ExistingDataSelect';
+import { getExistingDataOptions } from '../components/existingDataOptions';
 import EntityAttachments from '../components/EntityAttachments';
 import DefaultAttachmentIcon from '../components/DefaultAttachmentIcon';
 
 const API_URL = 'https://localhost:7027/api/currents';
 const DEFINITIONS_URL = 'https://localhost:7027/api/current-definitions';
+const FINANCE_DEFINITIONS_URL = 'https://localhost:7027/api/finance-definitions';
 const fields = [
     { key: 'id', label: 'ID', value: (row) => row.id },
     { key: 'image', label: 'Görsel', value: (row) => row.defaultImageDataUrl ? 'Var' : 'Yok' },
     { key: 'code', label: 'KODU', value: (row) => row.code },
     { key: 'name', label: 'TANIMI', value: (row) => row.name },
     { key: 'typeName', label: 'Cari Tip', value: (row) => row.type?.name || '-' },
+    { key: 'activityName', label: 'Faaliyet', value: (row) => row.activity?.name || '-' },
+    { key: 'defaultBank', label: 'Varsayılan Banka', value: (row) => {
+        const account = row.bankAccounts?.find((bankAccount) => bankAccount.isDefault);
+        return account ? `${account.bankCode} - ${account.bankName}` : '-';
+    } },
     { key: 'phone1', label: 'Telefon No', value: (row) => row.phone1 || '-' },
     { key: 'phone2', label: 'Telefon No2', value: (row) => row.phone2 || '-' },
     { key: 'faxNumber', label: 'Fax', value: (row) => row.faxNumber || '-' },
@@ -50,14 +58,14 @@ const fields = [
 ];
 const FIELD_KEYS = fields.map((field) => field.key);
 const DEFAULT_WIDTHS = {
-    id: 80, image: 54, code: 130, name: 200, typeName: 130, phone1: 130, phone2: 130,
+    id: 80, image: 54, code: 130, name: 200, typeName: 130, activityName: 150, defaultBank: 190, phone1: 130, phone2: 130,
     faxNumber: 110, email: 180, district: 120, city: 120, countryId: 90, country: 120,
     paymentMethodId: 150, paymentMethodName: 150, paymentTermId: 150, paymentTermName: 150,
     responsibleName: 140, taxNumber: 130, taxOffice: 150, address: 220, categoryName: 140,
     section: 110, isActive: 100,
 };
 const emptyForm = {
-    code: '', name: '', typeId: '', categoryId: '', paymentMethodId: '', paymentTermId: '',
+    code: '', name: '', typeId: '', categoryId: '', activityId: '', paymentMethodId: '', paymentTermId: '',
     taxNumber: '', taxOffice: '', phone1: '', phone2: '', faxNumber: '', email: '',
     address: '', countryId: '', country: '', city: '', district: '', responsibleName: '', section: '', isActive: true,
 };
@@ -81,6 +89,7 @@ async function errorMessage(response, fallback) {
 function CurrentsPage({ shortcutMap = { NEW_RECORD: 'Ctrl+N', EDIT_RECORD: 'Ctrl+D' } }) {
     const [currents, setCurrents] = useState([]);
     const [definitions, setDefinitions] = useState([]);
+    const [financeDefinitions, setFinanceDefinitions] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [filter, setFilter] = useState('');
@@ -88,6 +97,8 @@ function CurrentsPage({ shortcutMap = { NEW_RECORD: 'Ctrl+N', EDIT_RECORD: 'Ctrl
     const [editingId, setEditingId] = useState(null);
     const [form, setForm] = useState(emptyForm);
     const [modalOpen, setModalOpen] = useState(false);
+    const [editorTab, setEditorTab] = useState('details');
+    const [bankAccounts, setBankAccounts] = useState([]);
     const [isFilterView, setIsFilterView] = useState(false);
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(10);
@@ -102,15 +113,22 @@ function CurrentsPage({ shortcutMap = { NEW_RECORD: 'Ctrl+N', EDIT_RECORD: 'Ctrl
         setLoading(true);
         setError('');
         try {
-            const [currentsResponse, definitionsResponse] = await Promise.all([
+            const [currentsResponse, definitionsResponse, financeDefinitionsResponse] = await Promise.all([
                 apiFetch(API_URL),
                 apiFetch(DEFINITIONS_URL),
+                apiFetch(FINANCE_DEFINITIONS_URL),
             ]);
             if (!currentsResponse.ok) throw new Error(await errorMessage(currentsResponse, 'Cari listesi yüklenemedi.'));
             if (!definitionsResponse.ok) throw new Error(await errorMessage(definitionsResponse, 'Cari tanımları yüklenemedi.'));
-            const [currentData, definitionData] = await Promise.all([currentsResponse.json(), definitionsResponse.json()]);
+            if (!financeDefinitionsResponse.ok) throw new Error(await errorMessage(financeDefinitionsResponse, 'Banka tanımları yüklenemedi.'));
+            const [currentData, definitionData, financeDefinitionData] = await Promise.all([
+                currentsResponse.json(),
+                definitionsResponse.json(),
+                financeDefinitionsResponse.json(),
+            ]);
             setCurrents(currentData);
             setDefinitions(definitionData);
+            setFinanceDefinitions(financeDefinitionData);
         } catch (loadError) {
             setError(loadError.message || 'Cari kayıtları yüklenemedi.');
         } finally {
@@ -126,7 +144,7 @@ function CurrentsPage({ shortcutMap = { NEW_RECORD: 'Ctrl+N', EDIT_RECORD: 'Ctrl
     const filteredRows = useMemo(() => {
         const needle = filter.trim().toLocaleLowerCase('tr-TR');
         return currents.filter((current) => !needle || fields.some((field) =>
-            String(field.value(current) ?? '').toLocaleLowerCase('tr-TR').includes(needle)));
+            String(field.value(current) ?? '').toLocaleLowerCase('tr-TR') === needle));
     }, [currents, filter]);
     const sortedRows = useMemo(() => sortRows(filteredRows, sortConfig, (row, key) => {
         const field = fields.find((item) => item.key === key);
@@ -166,10 +184,13 @@ function CurrentsPage({ shortcutMap = { NEW_RECORD: 'Ctrl+N', EDIT_RECORD: 'Ctrl
         setError('');
         setEditingId(null);
         const defaultFor = (kind) => definitions.find((definition) => definition.kind === kind && definition.isActive && definition.isDefault);
+        setEditorTab('details');
+        setBankAccounts([]);
         setForm({
             ...emptyForm,
             typeId: defaultFor('type') ? String(defaultFor('type').id) : '',
             categoryId: defaultFor('category') ? String(defaultFor('category').id) : '',
+            activityId: defaultFor('activity') ? String(defaultFor('activity').id) : '',
             paymentMethodId: defaultFor('payment-method') ? String(defaultFor('payment-method').id) : '',
             paymentTermId: defaultFor('payment-term') ? String(defaultFor('payment-term').id) : '',
         });
@@ -180,11 +201,17 @@ function CurrentsPage({ shortcutMap = { NEW_RECORD: 'Ctrl+N', EDIT_RECORD: 'Ctrl
         if (!current || !hasPermission('currents.update')) return;
         setError('');
         setEditingId(current.id);
+        setEditorTab('details');
+        setBankAccounts((current.bankAccounts || []).map((account) => ({
+            ...account,
+            bankDefinitionId: String(account.bankDefinitionId),
+        })));
         setForm({
             ...emptyForm,
             ...current,
             typeId: current.typeId ? String(current.typeId) : '',
             categoryId: current.categoryId ? String(current.categoryId) : '',
+            activityId: current.activityId ? String(current.activityId) : '',
             paymentMethodId: current.paymentMethodId ? String(current.paymentMethodId) : '',
             paymentTermId: current.paymentTermId ? String(current.paymentTermId) : '',
         });
@@ -198,13 +225,40 @@ function CurrentsPage({ shortcutMap = { NEW_RECORD: 'Ctrl+N', EDIT_RECORD: 'Ctrl
             return;
         }
         setError('');
+        const bankAccountsToSave = bankAccounts.filter((account) =>
+            account.bankDefinitionId ||
+            account.branchName?.trim() ||
+            account.accountNumber?.trim() ||
+            account.iban?.trim() ||
+            account.currencyCode
+        );
+        if (bankAccountsToSave.some((account) => !account.bankDefinitionId)) {
+            setEditorTab('banks');
+            setError('Banka bilgisi girilen her satırda banka seçilmelidir.');
+            return;
+        }
+        if (bankAccountsToSave.filter((account) => account.isDefault).length > 1) {
+            setEditorTab('banks');
+            setError('Bir cari için yalnızca bir banka hesabı varsayılan seçilebilir.');
+            return;
+        }
         const payload = {
             ...form,
             typeId: form.typeId ? Number(form.typeId) : null,
             categoryId: form.categoryId ? Number(form.categoryId) : null,
+            activityId: form.activityId ? Number(form.activityId) : null,
             paymentMethodId: form.paymentMethodId ? Number(form.paymentMethodId) : null,
             paymentTermId: form.paymentTermId ? Number(form.paymentTermId) : null,
             countryId: form.countryId ? Number(form.countryId) : null,
+            bankAccounts: bankAccountsToSave.map((account) => ({
+                id: account.id || null,
+                bankDefinitionId: Number(account.bankDefinitionId),
+                branchName: account.branchName || '',
+                accountNumber: account.accountNumber || '',
+                iban: account.iban || '',
+                currencyCode: account.currencyCode || '',
+                isDefault: Boolean(account.isDefault),
+            })),
         };
         try {
             const response = await apiFetch(editingId ? `${API_URL}/${editingId}` : API_URL, {
@@ -227,16 +281,31 @@ function CurrentsPage({ shortcutMap = { NEW_RECORD: 'Ctrl+N', EDIT_RECORD: 'Ctrl
     };
 
     const updateForm = (key, value) => setForm((current) => ({ ...current, [key]: value }));
-    const optionsFor = (kind) => definitions.filter((definition) => definition.kind === kind && definition.isActive);
+    const optionsFor = (kind, key) => definitions.filter((definition) =>
+        definition.kind === kind && (definition.isActive || String(definition.id) === String(form[key])));
     const setSelect = (key, label, kind) => (
         <label key={key} style={{ fontSize: '13px', fontWeight: 600, color: '#334155' }}>
             {label}
             <select value={form[key]} onChange={(event) => updateForm(key, event.target.value)} style={inputStyle}>
                 <option value="">Seçilmedi</option>
-                {optionsFor(kind).map((definition) => <option key={definition.id} value={definition.id}>{definition.code} - {definition.name}</option>)}
+                {optionsFor(kind, key).map((definition) => (
+                    <option key={definition.id} value={definition.id}>
+                        {['paymentMethodId', 'paymentTermId'].includes(key) ? definition.name : `${definition.code} - ${definition.name}`}{definition.isActive ? '' : ' (Pasif)'}
+                    </option>
+                ))}
             </select>
         </label>
     );
+    const updateBankAccount = (index, key, value) => {
+        setBankAccounts((current) => current.map((account, accountIndex) =>
+            accountIndex === index ? { ...account, [key]: value } : account
+        ));
+    };
+    const bankDefinitions = financeDefinitions.filter((definition) =>
+        definition.kind === 'bank' &&
+        (definition.isActive || bankAccounts.some((account) => String(account.bankDefinitionId) === String(definition.id)))
+    );
+    const currencyDefinitions = financeDefinitions.filter((definition) => definition.kind === 'currency' && definition.isActive);
     const setInput = (key, label, maxLength, type = 'text') => (
         <label key={key} style={{ fontSize: '13px', fontWeight: 600, color: '#334155' }}>
             {label}
@@ -259,7 +328,14 @@ function CurrentsPage({ shortcutMap = { NEW_RECORD: 'Ctrl+N', EDIT_RECORD: 'Ctrl
             >
                 <label className="hys-page-filter-field">
                     Cari alanlarında ara
-                    <input type="search" value={filter} onChange={(event) => { setFilter(event.target.value); setPage(1); }} />
+                    <ExistingDataSelect
+                        value={filter}
+                        options={getExistingDataOptions(currents, (current) => fields
+                            .filter((field) => field.key !== 'id' && !field.key.endsWith('Id'))
+                            .map((field) => field.value(current))
+                            .filter((value) => value !== '-'))}
+                        onChange={(value) => { setFilter(value); setPage(1); }}
+                    />
                 </label>
             </PageFilterView>
         );
@@ -329,40 +405,176 @@ function CurrentsPage({ shortcutMap = { NEW_RECORD: 'Ctrl+N', EDIT_RECORD: 'Ctrl
                 <div className="hys-full-page-editor" role="presentation">
                     <form onSubmit={save} style={{ width: 'min(900px, 96vw)', maxHeight: '94vh', overflowY: 'auto', padding: '22px', borderRadius: '10px', background: '#fff', boxShadow: '0 12px 40px #0003' }}>
                         <h2 style={{ margin: '0 0 16px', fontSize: '19px' }}>{editingId ? 'Cari Kartını Düzenle' : 'Yeni Cari Kartı'}</h2>
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '12px' }}>
-                            {editingId && setReadOnly('ID', form.id)}
-                            {setInput('code', 'KODU *', 40)}
-                            {setInput('name', 'TANIMI *', 150)}
-                            {setSelect('typeId', 'Cari Tip', 'type')}
-                            {setInput('phone1', 'Telefon No', 40, 'tel')}
-                            {setInput('phone2', 'Telefon No2', 40, 'tel')}
-                            {setInput('faxNumber', 'Fax', 40, 'tel')}
-                            {setInput('email', 'Mail Adresi', 254, 'email')}
-                            {setInput('district', 'İlçe', 100)}
-                            {setInput('city', 'Şehir', 100)}
-                            {setInput('countryId', 'ÜlkeID', 10, 'number')}
-                            {setInput('country', 'Ülke', 100)}
-                            {setSelect('paymentMethodId', 'Ödeme Şekli Kodu', 'payment-method')}
-                            {setReadOnly('Ödeme Şekli', definitions.find((definition) => definition.kind === 'payment-method' && String(definition.id) === form.paymentMethodId)?.name || form.paymentMethodName)}
-                            {setSelect('paymentTermId', 'Ödeme Vadesi Kodu', 'payment-term')}
-                            {setReadOnly('Ödeme Vadesi', definitions.find((definition) => definition.kind === 'payment-term' && String(definition.id) === form.paymentTermId)?.name || form.paymentTermName)}
-                            {setInput('responsibleName', 'Aracı', 150)}
-                            {setInput('taxNumber', 'Vergi No', 30)}
-                            {setInput('taxOffice', 'Vergi Dairesi', 100)}
-                            {setInput('address', 'Adres', 500)}
-                            {setSelect('categoryId', 'Yetki Tip', 'category')}
-                            {setInput('section', 'Kısım', 100)}
-                            <label style={{ gridColumn: '1 / -1', fontSize: '13px', fontWeight: 600, color: '#334155' }}>
-                                Adres
-                                <textarea maxLength={500} rows={3} value={form.address || ''} onChange={(event) => updateForm('address', event.target.value)} style={{ ...inputStyle, resize: 'vertical' }} />
-                            </label>
+                        <div role="tablist" aria-label="Cari düzenleme sekmeleri" style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '16px', borderBottom: '1px solid #e2e8f0' }}>
+                            {[
+                                ['details', 'Cari Bilgileri'],
+                                ['banks', 'Banka Bilgileri'],
+                                ['attachments', 'Dosyalar'],
+                            ].map(([tab, label]) => (
+                                <button
+                                    key={tab}
+                                    type="button"
+                                    role="tab"
+                                    id={`current-editor-tab-${tab}`}
+                                    aria-selected={editorTab === tab}
+                                    aria-controls={`current-editor-panel-${tab}`}
+                                    onClick={() => setEditorTab(tab)}
+                                    style={{
+                                        padding: '9px 12px',
+                                        border: 0,
+                                        borderBottom: editorTab === tab ? '2px solid #2563eb' : '2px solid transparent',
+                                        background: 'transparent',
+                                        color: editorTab === tab ? '#1d4ed8' : '#475569',
+                                        fontWeight: 600,
+                                        cursor: 'pointer',
+                                    }}
+                                >
+                                    {label}
+                                </button>
+                            ))}
                         </div>
-                        <ActiveCancelActions checked={!!form.isActive} onChange={(isActive) => updateForm('isActive', isActive)} onCancel={() => setModalOpen(false)} />
-                        {editingId && <EntityAttachments entityType="currents" entityId={editingId} permissionModule="currents" embedded onSaveRef={attachmentSaveRef} />}
+                        <ActiveCancelActions
+                            submitAction={<button type="submit" style={{ padding: '8px 16px', border: 0, borderRadius: '6px', background: '#2563eb', color: '#fff', fontWeight: 600 }}>Kaydet</button>}
+                            checked={!!form.isActive}
+                            onChange={(isActive) => updateForm('isActive', isActive)}
+                            onCancel={() => setModalOpen(false)}
+                        />
+                        <div
+                            role="tabpanel"
+                            id="current-editor-panel-details"
+                            aria-labelledby="current-editor-tab-details"
+                            hidden={editorTab !== 'details'}
+                            style={{ display: editorTab === 'details' ? 'block' : 'none', marginTop: '14px' }}
+                        >
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '12px' }}>
+                                {editingId && setReadOnly('ID', form.id)}
+                                {setInput('code', 'KODU *', 40)}
+                                {setInput('name', 'TANIMI *', 150)}
+                                {setSelect('typeId', 'Cari Tip', 'type')}
+                                {setSelect('activityId', 'Faaliyet', 'activity')}
+                                {setInput('phone1', 'Telefon No', 40, 'tel')}
+                                {setInput('phone2', 'Telefon No2', 40, 'tel')}
+                                {setInput('faxNumber', 'Fax', 40, 'tel')}
+                                {setInput('email', 'Mail Adresi', 254, 'email')}
+                                {setInput('district', 'İlçe', 100)}
+                                {setInput('city', 'Şehir', 100)}
+                                {setInput('countryId', 'ÜlkeID', 10, 'number')}
+                                {setInput('country', 'Ülke', 100)}
+                                {setSelect('paymentMethodId', 'Ödeme Şekli', 'payment-method')}
+                                {setSelect('paymentTermId', 'Ödeme Vadesi', 'payment-term')}
+                                {setInput('responsibleName', 'Aracı', 150)}
+                                {setInput('taxNumber', 'Vergi No', 30)}
+                                {setInput('taxOffice', 'Vergi Dairesi', 100)}
+                                {setSelect('categoryId', 'Yetki Tip', 'category')}
+                                {setInput('section', 'Kısım', 100)}
+                                <label style={{ gridColumn: '1 / -1', fontSize: '13px', fontWeight: 600, color: '#334155' }}>
+                                    Adres
+                                    <textarea maxLength={500} rows={3} value={form.address || ''} onChange={(event) => updateForm('address', event.target.value)} style={{ ...inputStyle, resize: 'vertical' }} />
+                                </label>
+                            </div>
+                        </div>
+                        <div
+                            role="tabpanel"
+                            id="current-editor-panel-banks"
+                            aria-labelledby="current-editor-tab-banks"
+                            hidden={editorTab !== 'banks'}
+                            style={{ display: editorTab === 'banks' ? 'block' : 'none', marginTop: '14px' }}
+                        >
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', marginBottom: '12px' }}>
+                                <div>
+                                    <strong>Banka hesapları</strong>
+                                    <div style={{ marginTop: '3px', color: '#64748b', fontSize: '12px' }}>Varsayılan olarak en fazla bir hesap seçilebilir.</div>
+                                </div>
+                                <ActionButton
+                                    action="add"
+                                    variant="secondary"
+                                    type="button"
+                                    onClick={() => setBankAccounts((current) => [...current, {
+                                        id: null,
+                                        bankDefinitionId: '',
+                                        branchName: '',
+                                        accountNumber: '',
+                                        iban: '',
+                                        currencyCode: '',
+                                        isDefault: false,
+                                    }])}
+                                >
+                                    Banka Hesabı Ekle
+                                </ActionButton>
+                            </div>
+                            {bankAccounts.length === 0 ? (
+                                <p style={{ margin: 0, padding: '14px', border: '1px dashed #cbd5e1', borderRadius: '8px', color: '#64748b' }}>Banka hesabı eklenmedi.</p>
+                            ) : (
+                                <div style={{ display: 'grid', gap: '12px' }}>
+                                    {bankAccounts.map((account, index) => (
+                                        <section key={account.id || `new-${index}`} style={{ padding: '12px', border: '1px solid #e2e8f0', borderRadius: '8px', background: '#f8fafc' }}>
+                                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', marginBottom: '10px' }}>
+                                                <strong>Banka hesabı {index + 1}</strong>
+                                                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                                                    <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', fontWeight: 600 }}>
+                                                        <input
+                                                            type="radio"
+                                                            name="current-default-bank-account"
+                                                            checked={Boolean(account.isDefault)}
+                                                            onChange={() => setBankAccounts((current) => current.map((item, itemIndex) => ({ ...item, isDefault: itemIndex === index })))}
+                                                        />
+                                                        Varsayılan
+                                                    </label>
+                                                    <ActionButton action="delete" variant="danger" type="button" onClick={() => setBankAccounts((current) => current.filter((_, itemIndex) => itemIndex !== index))}>
+                                                        Hesabı Sil
+                                                    </ActionButton>
+                                                </div>
+                                            </div>
+                                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '10px' }}>
+                                                <label style={{ fontSize: '13px', fontWeight: 600, color: '#334155' }}>
+                                                    Banka
+                                                    <select value={account.bankDefinitionId || ''} onChange={(event) => updateBankAccount(index, 'bankDefinitionId', event.target.value)} style={inputStyle}>
+                                                        <option value="">Banka seçin</option>
+                                                        {bankDefinitions.map((definition) => <option key={definition.id} value={definition.id} disabled={!definition.isActive}>{definition.code} - {definition.name}{definition.isActive ? '' : ' (Pasif)'}</option>)}
+                                                    </select>
+                                                </label>
+                                                <label style={{ fontSize: '13px', fontWeight: 600, color: '#334155' }}>
+                                                    Şube
+                                                    <input maxLength={150} value={account.branchName || ''} onChange={(event) => updateBankAccount(index, 'branchName', event.target.value)} style={inputStyle} />
+                                                </label>
+                                                <label style={{ fontSize: '13px', fontWeight: 600, color: '#334155' }}>
+                                                    Hesap No
+                                                    <input maxLength={50} value={account.accountNumber || ''} onChange={(event) => updateBankAccount(index, 'accountNumber', event.target.value)} style={inputStyle} />
+                                                </label>
+                                                <label style={{ fontSize: '13px', fontWeight: 600, color: '#334155' }}>
+                                                    IBAN
+                                                    <input maxLength={34} value={account.iban || ''} onChange={(event) => updateBankAccount(index, 'iban', event.target.value.toUpperCase())} style={inputStyle} />
+                                                </label>
+                                                <label style={{ fontSize: '13px', fontWeight: 600, color: '#334155' }}>
+                                                    Döviz
+                                                    <select value={account.currencyCode || ''} onChange={(event) => updateBankAccount(index, 'currencyCode', event.target.value)} style={inputStyle}>
+                                                        <option value="">Seçilmedi</option>
+                                                        {account.currencyCode && !currencyDefinitions.some((definition) => definition.code === account.currencyCode) && <option value={account.currencyCode}>{account.currencyCode} (mevcut)</option>}
+                                                        {currencyDefinitions.map((definition) => <option key={definition.id} value={definition.code}>{definition.code} - {definition.name}</option>)}
+                                                    </select>
+                                                </label>
+                                            </div>
+                                        </section>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+                        <div
+                            role="tabpanel"
+                            id="current-editor-panel-attachments"
+                            aria-labelledby="current-editor-tab-attachments"
+                            hidden={editorTab !== 'attachments'}
+                            style={{ display: editorTab === 'attachments' ? 'block' : 'none', marginTop: '14px' }}
+                        >
+                            {editingId ? (
+                                <EntityAttachments entityType="currents" entityId={editingId} permissionModule="currents" embedded onSaveRef={attachmentSaveRef} />
+                            ) : (
+                                <p style={{ margin: 0, padding: '14px', border: '1px solid #e2e8f0', borderRadius: '8px', background: '#f8fafc', color: '#64748b' }}>
+                                    Dosya eklemek için önce cari kartını kaydedin, ardından düzenleme ekranını açın.
+                                </p>
+                            )}
+                        </div>
                         {error && <div role="alert" style={{ marginBottom: '12px', color: '#b91c1c' }}>{error}</div>}
-                        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', borderTop: '1px solid #e2e8f0', paddingTop: '14px' }}>
-                            <button type="submit" style={{ padding: '8px 16px', border: 0, borderRadius: '6px', background: '#2563eb', color: '#fff', fontWeight: 600 }}>Kaydet</button>
-                        </div>
                     </form>
                 </div>
             )}

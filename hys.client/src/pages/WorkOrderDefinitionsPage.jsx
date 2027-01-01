@@ -11,6 +11,8 @@ import ActionButton from '../components/ActionButton';
 import ActiveCancelActions from '../components/ActiveCancelActions';
 import PageFilterView from '../components/PageFilterView';
 import PageViewTabs from '../components/PageViewTabs';
+import ExistingDataSelect from '../components/ExistingDataSelect';
+import { getExistingDataOptions } from '../components/existingDataOptions';
 import useTableGrouping from '../hooks/useTableGrouping';
 import useTablePreferences from '../hooks/useTablePreferences';
 import { paginateRows, sortRows, toggleSort } from '../utils/tableUtils';
@@ -360,24 +362,24 @@ function WorkOrderDefinitionsPage({ kind, title, shortcutMap, isShortcutModalOpe
             >
                 <label className="hys-page-filter-field">
                     ID
-                    <input value={filters.id} onChange={(event) => handleFilterChange('id', event.target.value)} />
+                    <input type="number" step="1" value={filters.id} onChange={(event) => handleFilterChange('id', event.target.value)} />
                 </label>
                 <label className="hys-page-filter-field">
                     Kod
-                    <input value={filters.code} onChange={(event) => handleFilterChange('code', event.target.value)} />
+                    <ExistingDataSelect value={filters.code} options={getExistingDataOptions(definitions, (definition) => definition.code)} onChange={(value) => handleFilterChange('code', value)} />
                 </label>
                 <label className="hys-page-filter-field">
                     Tanım
-                    <input value={filters.name} onChange={(event) => handleFilterChange('name', event.target.value)} />
+                    <ExistingDataSelect value={filters.name} options={getExistingDataOptions(definitions, (definition) => definition.name)} onChange={(value) => handleFilterChange('name', value)} />
                 </label>
                 <label className="hys-page-filter-field">
                     Aktif
-                    <input value={filters.status} onChange={(event) => handleFilterChange('status', event.target.value)} placeholder="Aktif / Pasif" />
+                    <ExistingDataSelect value={filters.status} options={getExistingDataOptions(definitions, (definition) => definition.isActive ? 'Aktif' : 'Pasif')} onChange={(value) => handleFilterChange('status', value)} />
                 </label>
                 {kind === 'status' && (
                     <label className="hys-page-filter-field">
                         İş Emri Kapanır
-                        <input value={filters.closed} onChange={(event) => handleFilterChange('closed', event.target.value)} placeholder="Evet / Hayır" />
+                        <ExistingDataSelect value={filters.closed} options={getExistingDataOptions(definitions, (definition) => definition.isClosed ? 'Evet' : 'Hayır')} onChange={(value) => handleFilterChange('closed', value)} />
                     </label>
                 )}
             </PageFilterView>
@@ -516,15 +518,8 @@ function WorkOrderDefinitionsPage({ kind, title, shortcutMap, isShortcutModalOpe
                             {editingId !== null ? `Tanım Düzenle (ID: ${editingId})` : 'Yeni Tanım Ekle'}
                         </h2>
                         <form ref={formRef} onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                            <div>
-                                <label htmlFor="work-order-definition-code" style={{ display: 'block', fontSize: '13px', fontWeight: '600', marginBottom: '4px' }}>Kod *</label>
-                                <input id="work-order-definition-code" autoFocus maxLength={40} required value={formData.code} onChange={(event) => setFormData((current) => ({ ...current, code: event.target.value }))} style={inputStyle} />
-                            </div>
-                            <div>
-                                <label htmlFor="work-order-definition-name" style={{ display: 'block', fontSize: '13px', fontWeight: '600', marginBottom: '4px' }}>Tanım *</label>
-                                <input id="work-order-definition-name" maxLength={150} required value={formData.name} onChange={(event) => setFormData((current) => ({ ...current, name: event.target.value }))} style={inputStyle} />
-                            </div>
                             <ActiveCancelActions
+                                submitAction={<button type="submit" style={{ padding: '9px 18px', backgroundColor: '#2563eb', color: '#ffffff', border: 'none', borderRadius: '6px', fontWeight: '600', cursor: 'pointer' }}>Kaydet ({shortcutMap.SAVE_RECORD})</button>}
                                 checked={formData.isActive}
                                 onChange={(isActive) => setFormData((current) => ({ ...current, isActive }))}
                                 onCancel={() => setIsModalOpen(false)}
@@ -541,10 +536,15 @@ function WorkOrderDefinitionsPage({ kind, title, shortcutMap, isShortcutModalOpe
                                     </label>
                                 )}
                             </ActiveCancelActions>
-                            {error && <div role="alert" style={{ padding: '10px', borderRadius: '7px', backgroundColor: '#fef2f2', color: '#b91c1c', fontSize: '13px' }}>{error}</div>}
-                            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '6px' }}>
-                                <button type="submit" style={{ padding: '9px 18px', backgroundColor: '#2563eb', color: '#ffffff', border: 'none', borderRadius: '6px', fontWeight: '600', cursor: 'pointer' }}>Kaydet ({shortcutMap.SAVE_RECORD})</button>
+                            <div>
+                                <label htmlFor="work-order-definition-code" style={{ display: 'block', fontSize: '13px', fontWeight: '600', marginBottom: '4px' }}>Kod *</label>
+                                <input id="work-order-definition-code" autoFocus maxLength={40} required value={formData.code} onChange={(event) => setFormData((current) => ({ ...current, code: event.target.value }))} style={inputStyle} />
                             </div>
+                            <div>
+                                <label htmlFor="work-order-definition-name" style={{ display: 'block', fontSize: '13px', fontWeight: '600', marginBottom: '4px' }}>Tanım *</label>
+                                <input id="work-order-definition-name" maxLength={150} required value={formData.name} onChange={(event) => setFormData((current) => ({ ...current, name: event.target.value }))} style={inputStyle} />
+                            </div>
+                            {error && <div role="alert" style={{ padding: '10px', borderRadius: '7px', backgroundColor: '#fef2f2', color: '#b91c1c', fontSize: '13px' }}>{error}</div>}
                         </form>
                     </div>
                 </div>

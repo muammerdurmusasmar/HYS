@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { apiFetch } from '../apiClient';
 import PageFilterView, { PageFilterGroup } from '../components/PageFilterView';
 import PageViewTabs from '../components/PageViewTabs';
+import ExistingDataSelect from '../components/ExistingDataSelect';
+import { getExistingDataOptions } from '../components/existingDataOptions';
 
 const AUDIT_LOGS_URL = 'https://localhost:7027/api/audit-logs?take=500';
 const ACTION_LABELS = { Created: 'Eklendi', Updated: 'Değiştirildi', Deleted: 'Silindi' };
@@ -45,7 +47,7 @@ export default function AuditLogsPage() {
 
     const filteredLogs = logs.filter((log) => {
         const changedDate = String(log.changedAtUtc || '').slice(0, 10);
-        const matchesText = (value, filter) => String(value ?? '').toLocaleLowerCase('tr-TR').includes(filter.trim().toLocaleLowerCase('tr-TR'));
+        const matchesText = (value, filter) => !filter || String(value ?? '').toLocaleLowerCase('tr-TR') === filter.trim().toLocaleLowerCase('tr-TR');
         return (!filters.dateFrom || changedDate >= filters.dateFrom)
             && (!filters.dateTo || changedDate <= filters.dateTo)
             && matchesText(log.changedByUserName, filters.user)
@@ -73,12 +75,12 @@ export default function AuditLogsPage() {
                     ))}
                 </PageFilterGroup>
                 <PageFilterGroup title="İşlemi yapan">
-                    <label className="hys-page-filter-field">Kullanıcı<input type="search" value={filters.user} onChange={(event) => setFilters((current) => ({ ...current, user: event.target.value }))} /></label>
-                    <label className="hys-page-filter-field">İşlem<input type="search" value={filters.action} onChange={(event) => setFilters((current) => ({ ...current, action: event.target.value }))} /></label>
+                    <label className="hys-page-filter-field">Kullanıcı<ExistingDataSelect value={filters.user} options={getExistingDataOptions(logs, (log) => log.changedByUserName)} onChange={(value) => setFilters((current) => ({ ...current, user: value }))} /></label>
+                    <label className="hys-page-filter-field">İşlem<ExistingDataSelect value={filters.action} options={getExistingDataOptions(logs, (log) => log.action, (log) => ACTION_LABELS[log.action] || log.action)} onChange={(value) => setFilters((current) => ({ ...current, action: value }))} /></label>
                 </PageFilterGroup>
                 <PageFilterGroup title="Kayıt bilgileri">
-                    <label className="hys-page-filter-field">Kayıt Türü<input type="search" value={filters.entity} onChange={(event) => setFilters((current) => ({ ...current, entity: event.target.value }))} /></label>
-                    <label className="hys-page-filter-field">Kayıt ID<input type="search" value={filters.entityId} onChange={(event) => setFilters((current) => ({ ...current, entityId: event.target.value }))} /></label>
+                    <label className="hys-page-filter-field">Kayıt Türü<ExistingDataSelect value={filters.entity} options={getExistingDataOptions(logs, (log) => log.entityName)} onChange={(value) => setFilters((current) => ({ ...current, entity: value }))} /></label>
+                    <label className="hys-page-filter-field">Kayıt ID<input type="number" value={filters.entityId} onChange={(event) => setFilters((current) => ({ ...current, entityId: event.target.value }))} /></label>
                 </PageFilterGroup>
             </PageFilterView>
         );

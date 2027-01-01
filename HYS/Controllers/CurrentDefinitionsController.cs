@@ -15,6 +15,7 @@ public sealed class CurrentDefinitionsController(AppDbContext db) : ControllerBa
         "category",
         "payment-method",
         "payment-term",
+        "activity",
     };
 
     [HttpGet]

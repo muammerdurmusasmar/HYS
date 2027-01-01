@@ -197,6 +197,13 @@ export default function MaterialRecipesPage({ shortcutMap = { NEW_RECORD: 'Ctrl+
                 <div className="hys-full-page-editor" role="presentation">
                     <form onSubmit={save} style={{ width: 'min(760px, 96vw)', maxHeight: '92vh', overflowY: 'auto', padding: '22px', borderRadius: '10px', background: '#fff', boxShadow: '0 12px 40px #0003' }}>
                         <h2 style={{ margin: '0 0 16px', fontSize: '18px' }}>{editingId ? 'Reçeteyi Düzenle' : 'Yeni Reçete'}</h2>
+                        <ActiveCancelActions
+                            submitAction={<ActionButton action="save" variant="secondary" type="submit">Kaydet</ActionButton>}
+                            checked={form.isActive}
+                            onChange={(isActive) => setForm((current) => ({ ...current, isActive }))}
+                            onCancel={() => setModalOpen(false)}
+                            cancelLabel="Vazgeç"
+                        />
                         <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '12px' }}>
                             <label style={{ display: 'grid', gap: '6px', fontSize: '13px', fontWeight: 600 }}>Mamül / Yarı Mamül *
                                 <select required disabled={Boolean(editingId)} value={form.outputItemId} onChange={(event) => setForm((current) => ({ ...current, outputItemId: event.target.value }))}>
@@ -238,11 +245,7 @@ export default function MaterialRecipesPage({ shortcutMap = { NEW_RECORD: 'Ctrl+
                                 </tbody>
                             </table>
                         </div>
-                        <ActiveCancelActions checked={form.isActive} onChange={(isActive) => setForm((current) => ({ ...current, isActive }))} onCancel={() => setModalOpen(false)} cancelLabel="Vazgeç" />
                         {error && <div role="alert" style={{ marginTop: '12px', color: '#b91c1b' }}>{error}</div>}
-                        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '16px', borderTop: '1px solid #e2e8f0', paddingTop: '14px' }}>
-                            <ActionButton action="save" variant="secondary" type="submit">Kaydet</ActionButton>
-                        </div>
                     </form>
                 </div>
             )}

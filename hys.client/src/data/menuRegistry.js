@@ -11,6 +11,7 @@ export const CURRENT_DEFINITION_SCREENS = [
     { id: 'current-category-definitions', kind: 'category', label: 'Cari Kategori', permission: 'currents.menu', ready: true, favorite: true, aliases: ['cari kategorileri', 'cari kategori tanımları'] },
     { id: 'current-payment-method-definitions', kind: 'payment-method', label: 'Ödeme Şekli', permission: 'currents.menu', ready: true, favorite: true, aliases: ['ödeme şekilleri', 'ödeme yöntemi'] },
     { id: 'current-payment-term-definitions', kind: 'payment-term', label: 'Ödeme Vadeleri', permission: 'currents.menu', ready: true, favorite: true, aliases: ['ödeme vadesi', 'ödeme vadeleri'] },
+    { id: 'current-activity-definitions', kind: 'activity', label: 'Faaliyet Listesi', permission: 'currents.menu', ready: true, favorite: true, aliases: ['faaliyet listesi', 'faaliyet tanımları'] },
 ];
 
 export const FINANCE_DEFINITION_SCREENS = [

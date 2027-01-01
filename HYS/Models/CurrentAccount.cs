@@ -18,6 +18,9 @@ public sealed class CurrentAccount
     public int? CategoryId { get; set; }
     public CurrentDefinition? Category { get; set; }
 
+    public int? ActivityId { get; set; }
+    public CurrentDefinition? Activity { get; set; }
+
     public int? PaymentMethodId { get; set; }
     public CurrentDefinition? PaymentMethod { get; set; }
 
@@ -70,4 +73,5 @@ public sealed class CurrentAccount
 
     public bool IsActive { get; set; } = true;
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
+    public ICollection<CurrentBankAccount> BankAccounts { get; set; } = new List<CurrentBankAccount>();
 }

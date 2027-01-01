@@ -6,6 +6,8 @@ import ActionButton from '../components/ActionButton';
 import ActiveCancelActions from '../components/ActiveCancelActions';
 import PageFilterView from '../components/PageFilterView';
 import PageViewTabs from '../components/PageViewTabs';
+import ExistingDataSelect from '../components/ExistingDataSelect';
+import { getExistingDataOptions } from '../components/existingDataOptions';
 
 const API_URL = 'https://localhost:7027/api/externalconnections';
 
@@ -194,7 +196,7 @@ function ExternalConnectionsPage() {
     const primaryButtonStyle = { padding: '9px 14px', border: 0, borderRadius: '6px', background: '#2563eb', color: '#fff', fontWeight: 600, cursor: 'pointer' };
     const secondaryButtonStyle = { padding: '8px 11px', border: '1px solid #cbd5e1', borderRadius: '6px', background: '#fff', color: '#334155', fontWeight: 600, cursor: 'pointer' };
     const filteredProfiles = profiles.filter((profile) =>
-        profile.name.toLocaleLowerCase('tr-TR').includes(filters.name.trim().toLocaleLowerCase('tr-TR'))
+        profile.name.toLocaleLowerCase('tr-TR') === filters.name.trim().toLocaleLowerCase('tr-TR')
         && (!filters.type || profile.type === filters.type)
         && (!filters.status || (filters.status === 'active' ? profile.isActive : !profile.isActive))
     );
@@ -206,9 +208,9 @@ function ExternalConnectionsPage() {
                 onApply={() => setIsFilterView(false)}
                 onClear={() => setFilters({ name: '', type: '', status: '' })}
             >
-                <label className="hys-page-filter-field">Bağlantı adı<input value={filters.name} onChange={(event) => setFilters((current) => ({ ...current, name: event.target.value }))} /></label>
-                <label className="hys-page-filter-field">Bağlantı türü<select value={filters.type} onChange={(event) => setFilters((current) => ({ ...current, type: event.target.value }))}><option value="">Tümü</option><option value="SqlServer">SQL Server</option><option value="RestApi">REST API</option></select></label>
-                <label className="hys-page-filter-field">Aktif<select value={filters.status} onChange={(event) => setFilters((current) => ({ ...current, status: event.target.value }))}><option value="">Tümü</option><option value="active">Aktif</option><option value="inactive">Pasif</option></select></label>
+                <label className="hys-page-filter-field">Bağlantı adı<ExistingDataSelect value={filters.name} options={getExistingDataOptions(profiles, (profile) => profile.name)} onChange={(value) => setFilters((current) => ({ ...current, name: value }))} /></label>
+                <label className="hys-page-filter-field">Bağlantı türü<ExistingDataSelect value={filters.type} options={getExistingDataOptions(profiles, (profile) => profile.type, (profile) => profile.type === 'SqlServer' ? 'SQL Server' : 'REST API')} onChange={(value) => setFilters((current) => ({ ...current, type: value }))} /></label>
+                <label className="hys-page-filter-field">Aktif<ExistingDataSelect value={filters.status} options={getExistingDataOptions(profiles, (profile) => profile.isActive ? 'active' : 'inactive', (profile) => profile.isActive ? 'Aktif' : 'Pasif')} onChange={(value) => setFilters((current) => ({ ...current, status: value }))} /></label>
             </PageFilterView>
         );
     }
@@ -305,6 +307,12 @@ function ExternalConnectionsPage() {
                 <div className="hys-full-page-editor" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setIsEditorOpen(false); }}>
                     <form onSubmit={handleSave} style={{ width: 'min(620px, 96vw)', maxHeight: '92vh', overflowY: 'auto', padding: '22px', borderRadius: '10px', background: '#fff', boxShadow: '0 12px 40px #0003' }}>
                         <h2 style={{ margin: '0 0 16px', fontSize: '19px' }}>{form.id ? 'Bağlantıyı Düzenle' : 'Yeni Bağlantı'}</h2>
+                        <ActiveCancelActions
+                            submitAction={<button type="submit" disabled={saving || (form.id ? !hasPermission('integrations.update') : !hasPermission('integrations.create'))} style={primaryButtonStyle}>{saving ? 'Kaydediliyor…' : 'Kaydet'}</button>}
+                            checked={form.isActive}
+                            onChange={(isActive) => setForm((current) => ({ ...current, isActive }))}
+                            onCancel={() => setIsEditorOpen(false)}
+                        />
                         <div style={fieldStyle}>
                             <label style={labelStyle}>Bağlantı adı</label>
                             <input required maxLength={100} value={form.name} onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))} style={inputStyle} placeholder="Örn. Merkez ERP" />
@@ -343,11 +351,7 @@ function ExternalConnectionsPage() {
                             </>
                         )}
 
-                        <ActiveCancelActions checked={form.isActive} onChange={(isActive) => setForm((current) => ({ ...current, isActive }))} onCancel={() => setIsEditorOpen(false)} />
                         {error && <div role="alert" style={{ padding: '9px', marginBottom: '12px', borderRadius: '6px', background: '#fee2e2', color: '#991b1b', fontSize: '13px' }}>{error}</div>}
-                        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', borderTop: '1px solid #e2e8f0', paddingTop: '14px' }}>
-                            <button type="submit" disabled={saving || (form.id ? !hasPermission('integrations.update') : !hasPermission('integrations.create'))} style={primaryButtonStyle}>{saving ? 'Kaydediliyor…' : 'Kaydet'}</button>
-                        </div>
                     </form>
                 </div>
             )}

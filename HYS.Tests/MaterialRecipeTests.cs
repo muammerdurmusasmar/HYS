@@ -75,6 +75,43 @@ public sealed class MaterialRecipeTests
         Assert.AreEqual(0, await db.MaterialRecipeLines.CountAsync());
     }
 
+    [TestMethod]
+    public async Task DeactivatingOutputItemDisablesRecipeAndPreservesItsLines()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite(connection)
+            .Options;
+
+        await using var db = new AppDbContext(options);
+        await CreateSchemaAsync(db);
+        db.Items.AddRange(
+            new Item { Id = 1, Code = "MAMUL-1", Name = "Mamül 1", Category = "Mamül", Unit = "Adet", IsActive = false },
+            new Item { Id = 2, Code = "YARI-1", Name = "Yarı Mamül 1", Category = "Yarı Mamül", Unit = "Adet", IsActive = false });
+        db.MaterialRecipes.Add(new MaterialRecipe { Id = 1, OutputItemId = 1, Name = "Mamül reçetesi", OutputQuantity = 1, IsActive = true });
+        db.MaterialRecipeLines.Add(new MaterialRecipeLine { Id = 1, RecipeId = 1, ComponentItemId = 2, Quantity = 2, Unit = "Adet", SortOrder = 0 });
+        await db.SaveChangesAsync();
+
+        var controller = new MaterialRecipesController(db);
+        var deactivated = await controller.SaveByItem(
+            1,
+            new SaveMaterialRecipeRequest("Mamül reçetesi", 1, false, [new SaveMaterialRecipeLineRequest(2, 2, "Adet")]),
+            CancellationToken.None);
+
+        Assert.IsInstanceOfType(deactivated.Result, typeof(OkObjectResult));
+        Assert.IsFalse((await db.MaterialRecipes.SingleAsync()).IsActive);
+        Assert.AreEqual(1, await db.MaterialRecipeLines.CountAsync());
+
+        var reactivated = await controller.SaveByItem(
+            1,
+            new SaveMaterialRecipeRequest("Mamül reçetesi", 1, true, []),
+            CancellationToken.None);
+
+        Assert.IsInstanceOfType(reactivated.Result, typeof(BadRequestObjectResult));
+        Assert.IsFalse((await db.MaterialRecipes.SingleAsync()).IsActive);
+    }
+
     private static Task<int> CreateSchemaAsync(AppDbContext db) =>
         db.Database.ExecuteSqlRawAsync("""
             CREATE TABLE Items (

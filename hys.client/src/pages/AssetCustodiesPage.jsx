@@ -13,6 +13,8 @@ import { paginateRows, sortRows, toggleSort } from '../utils/tableUtils';
 import ActionButton from '../components/ActionButton';
 import PageFilterView from '../components/PageFilterView';
 import PageViewTabs from '../components/PageViewTabs';
+import ExistingDataSelect from '../components/ExistingDataSelect';
+import { getExistingDataOptions } from '../components/existingDataOptions';
 
 const API_URL = 'https://localhost:7027/api/asset-custodies';
 const ASSETS_URL = 'https://localhost:7027/api/fixedassets';
@@ -110,7 +112,10 @@ function AssetCustodiesPage() {
             if (!filter) return true;
             const column = COLUMNS.find((item) => item.key === key);
             const value = typeof column.value === 'function' ? column.value(record) : record[column.value];
-            return String(value ?? '').toLocaleLowerCase('tr-TR').includes(filter);
+            const normalizedValue = String(value ?? '').toLocaleLowerCase('tr-TR');
+            return key === 'id' || key === 'assignedAt' || key === 'returnedAt'
+                ? normalizedValue.includes(filter)
+                : normalizedValue === filter;
         });
     }), [records, filters, statusFilter]);
     const sortedRows = useMemo(() => sortRows(filteredRows, sortConfig, (row, key) => {
@@ -160,7 +165,16 @@ function AssetCustodiesPage() {
                 {COLUMNS.map((column) => (
                     <label className="hys-page-filter-field" key={column.key}>
                         {column.label}
-                        <input value={filters[column.key]} placeholder="İçerir…" onChange={(event) => { setFilters((current) => ({ ...current, [column.key]: event.target.value })); setPage(1); }} />
+                        {['id', 'assignedAt', 'returnedAt'].includes(column.key)
+                            ? <input type={column.key === 'id' ? 'number' : 'text'} value={filters[column.key]} onChange={(event) => { setFilters((current) => ({ ...current, [column.key]: event.target.value })); setPage(1); }} />
+                            : <ExistingDataSelect
+                                value={filters[column.key]}
+                                options={getExistingDataOptions(records, (record) => {
+                                    const value = typeof column.value === 'function' ? column.value(record) : record[column.value];
+                                    return value === '-' ? '' : value;
+                                })}
+                                onChange={(value) => { setFilters((current) => ({ ...current, [column.key]: value })); setPage(1); }}
+                            />}
                     </label>
                 ))}
             </PageFilterView>

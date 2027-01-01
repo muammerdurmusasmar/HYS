@@ -188,6 +188,13 @@ export default function FinanceDefinitionListsPage({ kind }) {
                 <div className="hys-full-page-editor" role="presentation">
                     <form onSubmit={save} style={{ width: 'min(480px, 96vw)', padding: '22px', borderRadius: '10px', background: '#fff', boxShadow: '0 12px 40px #0003' }}>
                         <h2 style={{ margin: '0 0 16px', fontSize: '19px' }}>{editingId ? `${title} düzenle` : `Yeni ${title}`}</h2>
+                        <ActiveCancelActions
+                            submitAction={<button type="submit" disabled={saving} style={{ padding: '8px 12px', border: 0, borderRadius: '6px', background: '#2563eb', color: '#fff', fontWeight: 600 }}>{saving ? 'Kaydediliyor...' : 'Kaydet'}</button>}
+                            checked={form.isActive}
+                            onChange={(isActive) => setForm((current) => ({ ...current, isActive }))}
+                            onCancel={() => setEditorOpen(false)}
+                            cancelLabel="Vazgeç"
+                        />
                         <label style={{ display: 'block', marginBottom: '12px', fontSize: '13px', fontWeight: 600 }}>Kod
                             <input required maxLength={40} value={form.code} onChange={(event) => setForm((current) => ({ ...current, code: event.target.value }))} style={{ ...INPUT_STYLE, marginTop: '5px', fontWeight: 400 }} />
                         </label>
@@ -208,13 +215,7 @@ export default function FinanceDefinitionListsPage({ kind }) {
                                 <input type="number" step="0.01" value={form[key]} onChange={(event) => setForm((current) => ({ ...current, [key]: event.target.value }))} style={{ ...INPUT_STYLE, marginTop: '5px', fontWeight: 400 }} />
                             </label>
                         ))}
-                        <ActiveCancelActions checked={form.isActive} onChange={(isActive) => setForm((current) => ({ ...current, isActive }))} onCancel={() => setEditorOpen(false)} cancelLabel="Vazgeç" />
                         {error && <div role="alert" style={{ marginBottom: '12px', color: '#b91c1c', fontSize: '13px' }}>{error}</div>}
-                        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', borderTop: '1px solid #e2e8f0', paddingTop: '14px' }}>
-                            <button type="submit" disabled={saving} style={{ padding: '8px 12px', border: 0, borderRadius: '6px', background: '#2563eb', color: '#fff', fontWeight: 600 }}>
-                                {saving ? 'Kaydediliyor...' : 'Kaydet'}
-                            </button>
-                        </div>
                     </form>
                 </div>
             )}

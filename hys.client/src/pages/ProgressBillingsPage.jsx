@@ -13,6 +13,8 @@ import { paginateRows, sortRows, toggleSort } from '../utils/tableUtils';
 import ActionButton from '../components/ActionButton';
 import PageFilterView from '../components/PageFilterView';
 import PageViewTabs from '../components/PageViewTabs';
+import ExistingDataSelect from '../components/ExistingDataSelect';
+import { getExistingDataOptions } from '../components/existingDataOptions';
 
 const API_URL = 'https://localhost:7027/api/progress-billings';
 const CONTRACTS_URL = 'https://localhost:7027/api/sales-contracts';
@@ -62,7 +64,6 @@ function ProgressBillingsPage() {
     const [saving, setSaving] = useState(false);
     const [form, setForm] = useState(newForm);
     const [filters, setFilters] = useState(Object.fromEntries(KEYS.map((key) => [key, ''])));
-    const [statusFilter, setStatusFilter] = useState('all');
     const [sortConfig, setSortConfig] = useState({ key: null, direction: 'asc' });
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(10);
@@ -98,19 +99,22 @@ function ProgressBillingsPage() {
     const selectedContract = contracts.find((contract) => contract.id === Number(form.contractId)) || null;
     const selectedDraft = selectedDocument?.status === 'Draft';
     const availablePrices = selectedContract?.unitPrices || [];
-    const hasActiveFilter = statusFilter !== 'all' || Object.values(filters).some((value) => String(value).trim() !== '');
+    const hasActiveFilter = Object.values(filters).some((value) => String(value).trim() !== '');
 
     const filteredRows = useMemo(() => documents.filter((document) => {
-        if (statusFilter === 'draft' && document.status !== 'Draft') return false;
-        if (statusFilter === 'approved' && document.status !== 'Approved') return false;
         return KEYS.every((key) => {
             const filter = String(filters[key] || '').trim().toLocaleLowerCase('tr-TR');
             if (!filter) return true;
-            const column = COLUMNS.find((item) => item.key === key);
-            const value = typeof column.value === 'function' ? column.value(document) : document[column.value];
+            const value = key === 'status'
+                ? document.status
+                : key === 'lineCount'
+                    ? document.lines?.length ?? 0
+                    : ['documentDate', 'periodStart', 'periodEnd'].includes(key)
+                        ? String(document[key] || '').slice(0, 10)
+                        : document[key];
             return String(value ?? '').toLocaleLowerCase('tr-TR').includes(filter);
         });
-    }), [documents, filters, statusFilter]);
+    }), [documents, filters]);
     const sortedRows = useMemo(() => sortRows(filteredRows, sortConfig, (row, key) => {
         if (key === 'documentDate' || key === 'periodStart' || key === 'periodEnd') return row[key] ? new Date(row[key]).getTime() : null;
         if (key === 'lineCount') return row.lines?.length || 0;
@@ -135,7 +139,7 @@ function ProgressBillingsPage() {
         setColumnOrder((current) => { const next = current.filter((key) => key !== sourceKey); const target = next.indexOf(targetKey); next.splice(target < 0 ? next.length : target + (insertBefore ? 0 : 1), 0, sourceKey); return next; });
         setDraggedColumn(null);
     };
-    const clearFilters = () => { setFilters(Object.fromEntries(KEYS.map((key) => [key, '']))); setStatusFilter('all'); setPage(1); };
+    const clearFilters = () => { setFilters(Object.fromEntries(KEYS.map((key) => [key, '']))); setPage(1); };
     if (isFilterView) {
         return (
             <PageFilterView
@@ -143,18 +147,24 @@ function ProgressBillingsPage() {
                 onApply={() => setIsFilterView(false)}
                 onClear={clearFilters}
             >
-                <label className="hys-page-filter-field">
-                    Durum
-                    <select value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value); setPage(1); }}>
-                        <option value="all">Tümü</option>
-                        <option value="draft">Taslak</option>
-                        <option value="approved">Onaylandı</option>
-                    </select>
-                </label>
                 {COLUMNS.map((column) => (
                     <label className="hys-page-filter-field" key={column.key}>
                         {column.label}
-                        <input value={filters[column.key]} placeholder="İçerir…" onChange={(event) => { setFilters((current) => ({ ...current, [column.key]: event.target.value })); setPage(1); }} />
+                        {['documentDate', 'periodStart', 'periodEnd'].includes(column.key) ? (
+                            <input type="date" value={filters[column.key]} onChange={(event) => { setFilters((current) => ({ ...current, [column.key]: event.target.value })); setPage(1); }} />
+                        ) : ['id', 'lineCount', 'totalAmount'].includes(column.key) ? (
+                            <input type="number" step={column.key === 'totalAmount' ? 'any' : '1'} value={filters[column.key]} onChange={(event) => { setFilters((current) => ({ ...current, [column.key]: event.target.value })); setPage(1); }} />
+                        ) : (
+                            <ExistingDataSelect
+                                value={filters[column.key]}
+                                options={getExistingDataOptions(
+                                    documents,
+                                    (document) => document[column.key],
+                                    (document, value) => column.key === 'status' ? statusLabel(value) : value
+                                )}
+                                onChange={(value) => { setFilters((current) => ({ ...current, [column.key]: value })); setPage(1); }}
+                            />
+                        )}
                     </label>
                 ))}
             </PageFilterView>

@@ -16,6 +16,8 @@ import ActionButton from '../components/ActionButton';
 import ActiveCancelActions from '../components/ActiveCancelActions';
 import PageFilterView from '../components/PageFilterView';
 import PageViewTabs from '../components/PageViewTabs';
+import ExistingDataSelect from '../components/ExistingDataSelect';
+import { getExistingDataOptions } from '../components/existingDataOptions';
 import EntityAttachments from '../components/EntityAttachments';
 import DefaultAttachmentIcon from '../components/DefaultAttachmentIcon';
 
@@ -162,7 +164,10 @@ function FixedAssetsPage({ shortcutMap = { NEW_RECORD: 'Ctrl+N', EDIT_RECORD: 'C
         if (!filter) return true;
         const column = COLUMNS.find((item) => item.key === key);
         const raw = typeof column.value === 'function' ? column.value(asset) : asset[column.value];
-        return String(raw ?? '').toLocaleLowerCase('tr-TR').includes(filter);
+        const normalizedRaw = String(raw ?? '').toLocaleLowerCase('tr-TR');
+        return ['id', 'purchaseDate', 'maintenanceScore', 'purchaseCost', 'minuteProductionCost', 'maintenanceCost', 'downtimeCost'].includes(key)
+            ? normalizedRaw.includes(filter)
+            : normalizedRaw === filter;
     })), [assets, filters]);
     const sortedRows = useMemo(() => sortRows(filteredRows, sortConfig, (row, key) => {
         if (key === 'image') return row.defaultImageDataUrl ? 1 : 0;
@@ -380,15 +385,16 @@ function FixedAssetsPage({ shortcutMap = { NEW_RECORD: 'Ctrl+N', EDIT_RECORD: 'C
                 {COLUMNS.map((column) => (
                     <label className="hys-page-filter-field" key={column.key}>
                         {column.label}
-                        {column.key === 'isActive' ? (
-                            <select value={filters.status} onChange={(event) => setFilter(column.key, event.target.value)}>
-                                <option value="">Tümü</option>
-                                <option value="aktif">Aktif</option>
-                                <option value="pasif">Pasif</option>
-                            </select>
-                        ) : (
-                            <input value={filters[FILTER_KEYS[column.key]]} placeholder={FILTER_HINTS[column.key]} onChange={(event) => setFilter(column.key, event.target.value)} />
-                        )}
+                        {['id', 'purchaseDate', 'maintenanceScore', 'purchaseCost', 'minuteProductionCost', 'maintenanceCost', 'downtimeCost'].includes(column.key)
+                            ? <input type={column.key === 'id' || column.key === 'maintenanceScore' || column.key.toLowerCase().includes('cost') ? 'number' : 'text'} value={filters[FILTER_KEYS[column.key]]} placeholder={FILTER_HINTS[column.key]} onChange={(event) => setFilter(column.key, event.target.value)} />
+                            : <ExistingDataSelect
+                                value={filters[FILTER_KEYS[column.key]]}
+                                options={getExistingDataOptions(assets, (asset) => {
+                                    const value = typeof column.value === 'function' ? column.value(asset) : asset[column.value];
+                                    return value === '-' ? '' : value;
+                                })}
+                                onChange={(value) => setFilter(column.key, value)}
+                            />}
                     </label>
                 ))}
             </PageFilterView>
@@ -440,6 +446,13 @@ function FixedAssetsPage({ shortcutMap = { NEW_RECORD: 'Ctrl+N', EDIT_RECORD: 'C
             {modalOpen && <div className="hys-full-page-editor" role="presentation">
                 <form onSubmit={saveAsset} style={{ width: 'min(720px, 96vw)', maxHeight: '92vh', overflowY: 'auto', padding: '22px', borderRadius: '10px', background: '#fff', boxShadow: '0 12px 40px #0003' }}>
                     <h2 style={{ margin: '0 0 16px', fontSize: '19px' }}>{editingId ? 'Demirbaş Kartını Düzenle' : 'Yeni Demirbaş Kartı'}</h2>
+                    <ActiveCancelActions
+                        submitAction={<button type="submit" style={{ ...BUTTON_STYLE, border: 0, background: '#2563eb', color: '#fff' }}>Kaydet</button>}
+                        checked={!!form.isActive}
+                        onChange={(isActive) => setForm((current) => ({ ...current, isActive }))}
+                        onCancel={() => setModalOpen(false)}
+                        activeLabel="Kayıt Kullanımda"
+                    />
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '24px' }}>
                         <section style={{ display: 'grid', alignContent: 'start', gap: '11px' }}>
                             <h3 style={{ margin: '0 0 2px', fontSize: '15px' }}>Genel Bilgiler</h3>
@@ -469,18 +482,12 @@ function FixedAssetsPage({ shortcutMap = { NEW_RECORD: 'Ctrl+N', EDIT_RECORD: 'C
                                     <input type="checkbox" checked={!!form[key]} onChange={(event) => setForm((current) => ({ ...current, [key]: event.target.checked }))} /> {label}
                                 </label>
                             ))}
-                            <ActiveCancelActions
-                                checked={!!form.isActive}
-                                onChange={(isActive) => setForm((current) => ({ ...current, isActive }))}
-                                onCancel={() => setModalOpen(false)}
-                                activeLabel="Kayıt Kullanımda"
-                            />
                         </section>
                         <section style={{ display: 'grid', alignContent: 'start', gap: '11px' }}>
                             <h3 style={{ margin: '0 0 2px', fontSize: '15px' }}>Diğer Bilgiler</h3>
                             {renderTextField('parentAssetCode', 'Bağlı Olduğu Varlık Kodu', false, 40)}
                             {canReadCurrents ? (
-                                <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#334155' }}>Araç Sahibi
+                                <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#334155' }}>Cari
                                     <select value={form.currentId} onChange={(event) => {
                                         const current = ownerOptions.find((item) => String(item.id) === event.target.value);
                                         setForm((previous) => ({ ...previous, currentId: event.target.value, ownerName: current?.name || '' }));
@@ -490,9 +497,9 @@ function FixedAssetsPage({ shortcutMap = { NEW_RECORD: 'Ctrl+N', EDIT_RECORD: 'C
                                     </select>
                                 </label>
                             ) : (
-                                <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#334155' }}>Araç Sahibi
+                                <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#334155' }}>Cari
                                     <input maxLength={150} readOnly={!!form.currentId} value={form.ownerName || ''} onChange={(event) => setForm((current) => ({ ...current, ownerName: event.target.value }))} style={{ ...INPUT_STYLE, marginTop: '5px', fontWeight: 400, background: form.currentId ? '#f1f5f9' : '#fff' }} />
-                                    <span style={{ display: 'block', marginTop: '4px', fontSize: '11px', fontWeight: 400, color: '#64748b' }}>Cari seçimi için Cari görüntüleme yetkisi gerekir.</span>
+                                    <span style={{ display: 'block', marginTop: '4px', fontSize: '11px', fontWeight: 400, color: '#64748b' }}>Cari kartlarından seçim için Cari görüntüleme yetkisi gerekir.</span>
                                 </label>
                             )}
                             <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#334155' }}>Sahip ID
@@ -523,7 +530,6 @@ function FixedAssetsPage({ shortcutMap = { NEW_RECORD: 'Ctrl+N', EDIT_RECORD: 'C
                     <label style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: '14px 0 8px' }}><input type="checkbox" checked={!!form.requiresMaintenance} onChange={(event) => setForm((current) => ({ ...current, requiresMaintenance: event.target.checked }))} /> Bakım gerektirir; İş Emri varlık listesinde göster</label>
                     {editingId && <EntityAttachments entityType="assets" entityId={editingId} permissionModule="fixed-assets" embedded onSaveRef={attachmentSaveRef} />}
                     {error && <div role="alert" style={{ marginBottom: '12px', color: '#b91c1c', fontSize: '13px' }}>{error}</div>}
-                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', borderTop: '1px solid #e2e8f0', paddingTop: '14px' }}><button type="submit" style={{ ...BUTTON_STYLE, border: 0, background: '#2563eb', color: '#fff' }}>Kaydet</button></div>
                 </form>
             </div>}
         </div>

@@ -72,6 +72,38 @@ export function SortableTh({ label, sortKey, sortConfig, onSort, onResizeStart, 
     );
 }
 
+export function ResizableTh({ label, onResizeStart, style = {} }) {
+    return (
+        <th
+            data-column-header="true"
+            style={{
+                padding: '10px',
+                userSelect: 'none',
+                whiteSpace: 'nowrap',
+                position: 'relative',
+                ...style,
+            }}
+        >
+            {label}
+            {onResizeStart && (
+                <span
+                    onMouseDown={onResizeStart}
+                    title="Sütun genişliğini değiştirmek için sürükle"
+                    style={{
+                        position: 'absolute',
+                        top: 0,
+                        right: 0,
+                        width: '7px',
+                        height: '100%',
+                        cursor: 'col-resize',
+                        userSelect: 'none',
+                    }}
+                />
+            )}
+        </th>
+    );
+}
+
 // Ortak Sayfalama ve Sayfa Atlama Çubuğu
 function PaginationBar({ page, totalPages, totalCount, pageSize, onPageChange, onPageSizeChange }) {
     

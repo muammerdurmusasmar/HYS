@@ -5,6 +5,8 @@ import { filterPermissionGroups, sortPermissionGroups } from '../utils/permissio
 import ActionButton from '../components/ActionButton';
 import PageFilterView, { PageFilterGroup } from '../components/PageFilterView';
 import PageViewTabs from '../components/PageViewTabs';
+import ExistingDataSelect from '../components/ExistingDataSelect';
+import { getExistingDataOptions } from '../components/existingDataOptions';
 
 const ADMIN_URL = 'https://localhost:7027/api/admin';
 const emptyUser = { userName: '', displayName: '', password: '', roleId: '', roleIds: [], isActive: true };
@@ -224,18 +226,18 @@ export default function UserAdminPage() {
                 onClear={() => { setUserFilter('all'); setRoleFilter('all'); setGroupFilter('all'); }}
             >
                 {[
-                    ['Kullanıcılar', 'Kullanıcı durumu', userFilter, setUserFilter],
-                    ['Roller', 'Rol durumu', roleFilter, setRoleFilter],
-                    ['Gruplar', 'Grup durumu', groupFilter, setGroupFilter],
-                ].map(([title, label, value, setter]) => (
+                    ['Kullanıcılar', 'Kullanıcı durumu', userFilter, setUserFilter, users],
+                    ['Roller', 'Rol durumu', roleFilter, setRoleFilter, roles],
+                    ['Gruplar', 'Grup durumu', groupFilter, setGroupFilter, groups],
+                ].map(([title, label, value, setter, records]) => (
                     <PageFilterGroup title={title} key={title}>
                         <label className="hys-page-filter-field">
                             {label}
-                            <select value={value} onChange={(event) => setter(event.target.value)}>
-                                <option value="all">Tümü</option>
-                                <option value="active">Etkin</option>
-                                <option value="inactive">Pasif</option>
-                            </select>
+                            <ExistingDataSelect
+                                value={value === 'all' ? '' : value}
+                                options={getExistingDataOptions(records, (record) => record.isActive ? 'active' : 'inactive', (_, status) => status === 'active' ? 'Etkin' : 'Pasif')}
+                                onChange={(nextValue) => setter(nextValue || 'all')}
+                            />
                         </label>
                     </PageFilterGroup>
                 ))}

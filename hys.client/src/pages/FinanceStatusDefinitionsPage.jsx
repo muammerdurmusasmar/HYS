@@ -198,6 +198,17 @@ export default function FinanceStatusDefinitionsPage({ shortcutMap = { NEW_RECOR
                 <div className="hys-full-page-editor" role="presentation">
                     <form onSubmit={save} style={{ width: 'min(480px, 96vw)', padding: '22px', borderRadius: '10px', background: '#fff', boxShadow: '0 12px 40px #0003' }}>
                         <h2 style={{ margin: '0 0 16px', fontSize: '18px' }}>{editingId ? 'Finans Durumunu Düzenle' : 'Yeni Finans Durumu'}</h2>
+                        <ActiveCancelActions
+                            submitAction={<ActionButton action="save" variant="secondary" type="submit">Kaydet</ActionButton>}
+                            checked={form.isActive}
+                            onChange={(isActive) => setForm((current) => ({
+                                ...current,
+                                isActive,
+                                isDefault: isActive ? current.isDefault : false,
+                            }))}
+                            onCancel={() => setModalOpen(false)}
+                            cancelLabel="Vazgeç"
+                        />
                         <label style={{ display: 'grid', gap: '6px', fontSize: '13px', fontWeight: 600 }}>Kod *
                             <input required maxLength={40} value={form.code} onChange={(event) => setForm((current) => ({ ...current, code: event.target.value }))} />
                         </label>
@@ -208,20 +219,7 @@ export default function FinanceStatusDefinitionsPage({ shortcutMap = { NEW_RECOR
                             <input type="checkbox" checked={form.isDefault} onChange={(event) => setForm((current) => ({ ...current, isDefault: event.target.checked }))} />
                             Varsayılan durum
                         </label>
-                        <ActiveCancelActions
-                            checked={form.isActive}
-                            onChange={(isActive) => setForm((current) => ({
-                                ...current,
-                                isActive,
-                                isDefault: isActive ? current.isDefault : false,
-                            }))}
-                            onCancel={() => setModalOpen(false)}
-                            cancelLabel="Vazgeç"
-                        />
                         {error && <div role="alert" style={{ marginTop: '12px', color: '#b91c1c' }}>{error}</div>}
-                        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '18px', borderTop: '1px solid #e2e8f0', paddingTop: '14px' }}>
-                            <ActionButton action="save" variant="secondary" type="submit">Kaydet</ActionButton>
-                        </div>
                     </form>
                 </div>
             )}

@@ -48,8 +48,9 @@ test('item form loads and persists material classifications with dependent selec
     const detailsPanel = page.slice(page.indexOf('id="item-editor-panel-details"'), page.indexOf('id="item-editor-panel-recipe"'));
     assert.doesNotMatch(detailsPanel, /Varsayılan Malzeme|ActiveCancelActions/);
     const specialCodePosition = detailsPanel.indexOf('value={formData.materialSpecialCodeId}');
-    const activeRowPosition = page.indexOf('<ActiveCancelActions', page.indexOf('id="item-editor-panel-recipe"'));
-    assert.ok(activeRowPosition > page.indexOf('id="item-editor-panel-recipe"'));
+    const formPosition = page.indexOf('<form ref={formRef} noValidate onSubmit={handleSave}');
+    const activeRowPosition = page.indexOf('<ActiveCancelActions', formPosition);
+    assert.ok(activeRowPosition > formPosition && activeRowPosition < page.indexOf('id="item-editor-panel-details"'));
     assert.match(page.slice(activeRowPosition), /checked=\{formData\.isActive\}/);
     assert.ok(specialCodePosition > detailsPanel.indexOf('Dış Sistem Referans Kodu'));
     assert.ok(specialCodePosition < detailsPanel.indexOf('SPECIAL_CODE_FIELDS.slice(0, 4)'));

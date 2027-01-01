@@ -1,6 +1,6 @@
-import { apiFetch } from '../apiClient';
+import { apiFetch, readApiError } from '../apiClient';
 import { Fragment, useEffect, useRef, useState } from 'react';
-import PaginationBar, { SortableTh } from '../components/PaginationBar';
+import PaginationBar, { ResizableTh, SortableTh } from '../components/PaginationBar';
 import { paginateRows, sortRows, toggleSort } from '../utils/tableUtils';
 import DefinitionExcelTransfer from '../components/DefinitionExcelTransfer';
 import ListToolbarPortal from '../components/ListToolbarPortal';
@@ -16,6 +16,8 @@ import ActionButton from '../components/ActionButton';
 import ActiveCancelActions from '../components/ActiveCancelActions';
 import PageFilterView from '../components/PageFilterView';
 import PageViewTabs from '../components/PageViewTabs';
+import ExistingDataSelect from '../components/ExistingDataSelect';
+import { getExistingDataOptions } from '../components/existingDataOptions';
 import EntityAttachments from '../components/EntityAttachments';
 import DefaultAttachmentIcon from '../components/DefaultAttachmentIcon';
 const API_URL = 'https://localhost:7027/api/items';
@@ -26,6 +28,39 @@ const MATERIAL_SUBGROUPS_URL = 'https://localhost:7027/api/material-subgroups';
 const MATERIAL_SPECIAL_CODES_URL = 'https://localhost:7027/api/material-special-codes';
 const MATERIAL_CATEGORIES_URL = 'https://localhost:7027/api/material-categories';
 const MOVEMENTS_BY_ITEM_URL = 'https://localhost:7027/api/itemmovements/by-item';
+const RECIPES_BY_ITEM_URL = 'https://localhost:7027/api/material-recipes/by-item';
+const DETAIL_MOVEMENT_WIDTHS = {
+    documentNo: 130,
+    movementDate: 115,
+    movementType: 105,
+    warehouse: 180,
+    quantity: 100,
+    unitPrice: 110,
+    totalAmount: 110,
+    description: 200,
+};
+const DETAIL_MOVEMENT_COLUMNS = [
+    { key: 'documentNo', label: 'Fiş No' },
+    { key: 'movementDate', label: 'Tarih' },
+    { key: 'movementType', label: 'Tür' },
+    { key: 'warehouse', label: 'Depo' },
+    { key: 'quantity', label: 'Miktar' },
+    { key: 'unitPrice', label: 'Birim Fiyat' },
+    { key: 'totalAmount', label: 'Tutar' },
+    { key: 'description', label: 'Açıklama' },
+];
+const DETAIL_RECIPE_WIDTHS = {
+    componentItemCode: 140,
+    componentItemName: 220,
+    quantity: 120,
+    unit: 100,
+};
+const DETAIL_RECIPE_COLUMNS = [
+    { key: 'componentItemCode', label: 'Malzeme Kodu' },
+    { key: 'componentItemName', label: 'Malzeme Adı' },
+    { key: 'quantity', label: 'Miktar' },
+    { key: 'unit', label: 'Birim' },
+];
 
 const SOURCE_LABELS = {
     1: 'Manuel (Arayüz)',
@@ -221,6 +256,22 @@ function ItemsPage({ shortcutMap, isShortcutModalOpen, onOpenMovement }) {
         externalReferenceId: 'İçerir...',
         isActive: 'Aktif/Pasif',
     };
+    const itemFilterOptionGetters = {
+        image: (item) => item.defaultImageDataUrl ? 'Var' : 'Yok',
+        code: (item) => item.code,
+        name: (item) => item.name,
+        unit: (item) => item.unit,
+        category: (item) => item.category,
+        materialCategory: (item) => item.materialCategory,
+        materialScope: (item) => item.materialScope,
+        materialGroup: (item) => item.materialGroup,
+        materialSubgroup: (item) => item.materialSubgroup,
+        materialSpecialCode: (item) => item.materialSpecialCode,
+        ...Object.fromEntries(CUSTOM_ITEM_CODE_FIELDS.map(({ key }) => [key, (item) => item[key]])),
+        sourceType: (item) => SOURCE_LABELS[item.sourceType] || String(item.sourceType),
+        externalReferenceId: (item) => item.externalReferenceId || '',
+        isActive: (item) => item.isActive ? 'Aktif' : 'Pasif',
+    };
     const [hiddenColumns, setHiddenColumns] = useState(() => {
         try {
             const saved = JSON.parse(
@@ -274,7 +325,14 @@ function ItemsPage({ shortcutMap, isShortcutModalOpen, onOpenMovement }) {
     const [detailPageSize, setDetailPageSize] = useState(10);
     const [detailSortConfig, setDetailSortConfig] = useState({ key: null, direction: 'asc' });
     const [detailLoading, setDetailLoading] = useState(false);
+    const [detailError, setDetailError] = useState('');
     const [detailData, setDetailData] = useState({ totalCount: 0, page: 1, pageSize: 10, totalPages: 0, items: [] });
+    const [detailMovementColumnWidths, setDetailMovementColumnWidths] = useTablePreferences('item-detail-movements', DETAIL_MOVEMENT_WIDTHS);
+    const [detailRecipeColumnWidths, setDetailRecipeColumnWidths] = useTablePreferences('item-detail-recipes', DETAIL_RECIPE_WIDTHS);
+    const [detailTab, setDetailTab] = useState('movements');
+    const [detailRecipe, setDetailRecipe] = useState(null);
+    const [detailRecipeLoading, setDetailRecipeLoading] = useState(false);
+    const [detailRecipeError, setDetailRecipeError] = useState('');
 
     const [filters, setFilters] = useState({
         id: '', image: '', code: '', name: '', unit: '', category: '', materialCategory: '',
@@ -360,16 +418,28 @@ function ItemsPage({ shortcutMap, isShortcutModalOpen, onOpenMovement }) {
                 .catch(() => setRecipeLoaded(true));
         }
     };
-    const resizeColumn = (event, key) => {
+    const resizeColumn = (event, key, widths = columnWidths, setWidths = setColumnWidths) => {
         event.preventDefault();
         event.stopPropagation();
 
         const startX = event.clientX;
-        const startWidth = columnWidths[key] ?? 100;
+        const startWidth = widths[key] ?? 100;
+        const scrollContainer = event.currentTarget.closest('[data-column-resize-container="true"]');
+        const startScrollLeft = scrollContainer?.scrollLeft ?? 0;
 
         const handleMove = (moveEvent) => {
-            const nextWidth = Math.max(70, startWidth + moveEvent.clientX - startX);
-            setColumnWidths((previous) => ({ ...previous, [key]: nextWidth }));
+            if (scrollContainer) {
+                const bounds = scrollContainer.getBoundingClientRect();
+                const maxScrollLeft = scrollContainer.scrollWidth - scrollContainer.clientWidth;
+                if (moveEvent.clientX > bounds.right - 28 && scrollContainer.scrollLeft < maxScrollLeft) {
+                    scrollContainer.scrollLeft = Math.min(maxScrollLeft, scrollContainer.scrollLeft + 20);
+                } else if (moveEvent.clientX < bounds.left + 28 && scrollContainer.scrollLeft > 0) {
+                    scrollContainer.scrollLeft = Math.max(0, scrollContainer.scrollLeft - 20);
+                }
+            }
+            const scrollDelta = scrollContainer ? scrollContainer.scrollLeft - startScrollLeft : 0;
+            const nextWidth = Math.max(70, startWidth + moveEvent.clientX - startX + scrollDelta);
+            setWidths((previous) => ({ ...previous, [key]: nextWidth }));
         };
 
         const handleUp = () => {
@@ -559,16 +629,18 @@ function ItemsPage({ shortcutMap, isShortcutModalOpen, onOpenMovement }) {
         const loadDetailMovements = async () => {
             try {
                 setDetailLoading(true);
+                setDetailError('');
                 const whParam = detailWarehouseId !== null ? `&warehouseId=${detailWarehouseId}` : '';
                 const url = `${MOVEMENTS_BY_ITEM_URL}/${selectedId}?page=${detailPage}&pageSize=${detailPageSize}${whParam}`;
                 const res = await apiFetch(url);
-                if (!res.ok) throw new Error('Hareketler alınamadı.');
+                if (!res.ok) throw new Error(await readApiError(res, 'Hareketler alınamadı.'));
                 const data = await res.json();
                 if (!cancelled) {
                     setDetailData(data);
                 }
-            } catch {
+            } catch (loadError) {
                 if (!cancelled) {
+                    setDetailError(loadError.message || 'Hareketler alınamadı.');
                     setDetailData({ totalCount: 0, page: 1, pageSize: detailPageSize, totalPages: 0, items: [] });
                 }
             } finally {
@@ -580,15 +652,46 @@ function ItemsPage({ shortcutMap, isShortcutModalOpen, onOpenMovement }) {
         return () => { cancelled = true; };
     }, [selectedId, detailWarehouseId, detailPage, detailPageSize]);
 
+    useEffect(() => {
+        if (!selectedId) return;
+
+        let cancelled = false;
+        const loadDetailRecipe = async () => {
+            try {
+                setDetailRecipeLoading(true);
+                setDetailRecipeError('');
+                const response = await apiFetch(`${RECIPES_BY_ITEM_URL}/${selectedId}`);
+                if (!response.ok) throw new Error(await readApiError(response, 'Reçete alınamadı.'));
+                const recipe = await response.json();
+                if (!cancelled) {
+                    setDetailRecipe(recipe);
+                    if (!recipe) setDetailTab('movements');
+                }
+            } catch (loadError) {
+                if (!cancelled) setDetailRecipeError(loadError.message || 'Reçete alınamadı.');
+            } finally {
+                if (!cancelled) setDetailRecipeLoading(false);
+            }
+        };
+
+        loadDetailRecipe();
+        return () => { cancelled = true; };
+    }, [selectedId]);
+
     const handleRowClick = (item) => {
         setError('');
         if (selectedId === item.id) {
             setSelectedId(null);
+            setDetailRecipe(null);
+            setDetailRecipeError('');
         } else {
             setSelectedId(item.id);
             setDetailWarehouseId(null);
             setDetailPage(1);
             setDetailSortConfig({ key: null, direction: 'asc' });
+            setDetailTab('movements');
+            setDetailRecipe(null);
+            setDetailRecipeError('');
         }
     };
 
@@ -598,16 +701,17 @@ function ItemsPage({ shortcutMap, isShortcutModalOpen, onOpenMovement }) {
     };
 
     const filteredItems = items.filter((item) => {
-        const match = (val, filterVal) =>
-            String(val ?? '')
-                .toLocaleLowerCase('tr-TR')
-                .includes(filterVal.trim().toLocaleLowerCase('tr-TR'));
+        const match = (val, filterVal, partial = false) => {
+            const value = String(val ?? '').toLocaleLowerCase('tr-TR');
+            const filter = filterVal.trim().toLocaleLowerCase('tr-TR');
+            return !filter || (partial ? value.includes(filter) : value === filter);
+        };
 
         const sourceText = SOURCE_LABELS[item.sourceType] || String(item.sourceType);
         const statusText = item.isActive ? 'Aktif' : 'Pasif';
 
         return (
-            match(item.id, filters.id) &&
+            match(item.id, filters.id, true) &&
             match(item.defaultImageDataUrl ? 'Var' : 'Yok', filters.image) &&
             match(item.code, filters.code) &&
             match(item.name, filters.name) &&
@@ -619,8 +723,8 @@ function ItemsPage({ shortcutMap, isShortcutModalOpen, onOpenMovement }) {
             match(item.materialSubgroup, filters.materialSubgroup) &&
             match(item.materialSpecialCode, filters.materialSpecialCode) &&
             CUSTOM_ITEM_CODE_FIELDS.every(({ key }) => match(item[key], filters[key])) &&
-            match(item.totalStock ?? 0, filters.totalStock) &&
-            match(item.minimumStockLevel, filters.minStock) &&
+            match(item.totalStock ?? 0, filters.totalStock, true) &&
+            match(item.minimumStockLevel, filters.minStock, true) &&
             match(sourceText, filters.source) &&
             match(item.externalReferenceId || '-', filters.externalRef) &&
             match(statusText, filters.status)
@@ -666,15 +770,13 @@ function ItemsPage({ shortcutMap, isShortcutModalOpen, onOpenMovement }) {
                     return (
                         <label className="hys-page-filter-field" key={key}>
                             {itemColumnLabels[key]}
-                            {key === 'isActive' ? (
-                                <select value={filters.status} onChange={(event) => handleFilterChange(filterField, event.target.value)}>
-                                    <option value="">Tümü</option>
-                                    <option value="Aktif">Aktif</option>
-                                    <option value="Pasif">Pasif</option>
-                                </select>
-                            ) : (
-                                <input value={filters[filterField]} placeholder={itemFilterPlaceholders[key]} onChange={(event) => handleFilterChange(filterField, event.target.value)} />
-                            )}
+                            {['id', 'totalStock', 'minimumStockLevel'].includes(key)
+                                ? <input type="number" step="any" value={filters[filterField]} placeholder={itemFilterPlaceholders[key]} onChange={(event) => handleFilterChange(filterField, event.target.value)} />
+                                : <ExistingDataSelect
+                                    value={filters[filterField]}
+                                    options={getExistingDataOptions(items, itemFilterOptionGetters[key])}
+                                    onChange={(value) => handleFilterChange(filterField, value)}
+                                />}
                         </label>
                     );
                 })}
@@ -687,6 +789,9 @@ function ItemsPage({ shortcutMap, isShortcutModalOpen, onOpenMovement }) {
         setSelectedId(item.id);
         setDetailWarehouseId(null);
         setDetailPage(1);
+        setDetailTab('movements');
+        setDetailRecipe(null);
+        setDetailRecipeError('');
         setError('');
         setContextMenu({ x: e.clientX, y: e.clientY, item });
     };
@@ -1068,6 +1173,32 @@ function ItemsPage({ shortcutMap, isShortcutModalOpen, onOpenMovement }) {
                                                 {isSelected && (
                                                     <tr style={{ backgroundColor: '#f0f9ff', borderBottom: '2px solid #93c5fd' }}>
                                                         <td colSpan={Math.max(1, visibleItemColumnKeys.length)} style={{ padding: '14px 18px' }}>
+                                                            <div role="tablist" aria-label={`${item.code} malzeme detayları`} style={{ display: 'flex', gap: 8, marginBottom: 14, borderBottom: '1px solid #bae6fd' }}>
+                                                                <button
+                                                                    type="button"
+                                                                    role="tab"
+                                                                    aria-selected={detailTab === 'movements'}
+                                                                    aria-controls={`item-detail-movements-${item.id}`}
+                                                                    onClick={() => setDetailTab('movements')}
+                                                                    style={{ padding: '8px 12px', border: 0, borderBottom: detailTab === 'movements' ? '2px solid #0284c7' : '2px solid transparent', background: 'transparent', color: detailTab === 'movements' ? '#0369a1' : '#475569', fontWeight: 600, cursor: 'pointer' }}
+                                                                >
+                                                                    Hareketler
+                                                                </button>
+                                                                {(detailRecipeLoading || detailRecipeError || detailRecipe) && (
+                                                                    <button
+                                                                        type="button"
+                                                                        role="tab"
+                                                                        aria-selected={detailTab === 'recipe'}
+                                                                        aria-controls={`item-detail-recipe-${item.id}`}
+                                                                        onClick={() => setDetailTab('recipe')}
+                                                                        style={{ padding: '8px 12px', border: 0, borderBottom: detailTab === 'recipe' ? '2px solid #0284c7' : '2px solid transparent', background: 'transparent', color: detailTab === 'recipe' ? '#0369a1' : '#475569', fontWeight: 600, cursor: 'pointer' }}
+                                                                    >
+                                                                        Reçete
+                                                                    </button>
+                                                                )}
+                                                            </div>
+                                                            {detailTab === 'movements' && (
+                                                                <div role="tabpanel" id={`item-detail-movements-${item.id}`}>
                                                             <div style={{ fontSize: '13px', fontWeight: '600', color: '#0369a1', marginBottom: '8px' }}>
                                                                 📦 {item.code} - {item.name} | Depo Bazlı Stok Dağılımı (Tıklayarak depo hareketlerini süzebilirsin):
                                                             </div>
@@ -1116,24 +1247,30 @@ function ItemsPage({ shortcutMap, isShortcutModalOpen, onOpenMovement }) {
                                                                 })}
                                                             </div>
 
-                                                            <div style={{ backgroundColor: '#ffffff', border: '1px solid #bae6fd', borderRadius: '6px', overflow: 'hidden', paddingBottom: '8px' }}>
+                                                            <div data-column-resize-container="true" style={{ backgroundColor: '#ffffff', border: '1px solid #bae6fd', borderRadius: '6px', overflowX: 'auto', paddingBottom: '8px' }}>
                                                                 {detailLoading ? (
                                                                     <p style={{ padding: '12px', margin: 0, fontSize: '13px', color: '#475569' }}>Hareketler yükleniyor...</p>
+                                                                ) : detailError ? (
+                                                                    <p role="alert" style={{ padding: '12px', margin: 0, fontSize: '13px', color: '#b91c1c' }}>{detailError}</p>
                                                                 ) : sortedDetailMovements.length === 0 ? (
                                                                     <p style={{ padding: '12px', margin: 0, fontSize: '13px', color: '#64748b' }}>Bu malzeme için hareket kaydı bulunmuyor.</p>
                                                                     ) : (
 
-                                                                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', textAlign: 'left' }}>
+                                                                    <table style={{ width: `${DETAIL_MOVEMENT_COLUMNS.reduce((totalWidth, column) => totalWidth + (detailMovementColumnWidths[column.key] ?? DETAIL_MOVEMENT_WIDTHS[column.key]), 0)}px`, minWidth: '100%', tableLayout: 'fixed', borderCollapse: 'collapse', fontSize: '13px', textAlign: 'left' }}>
+                                                                        <colgroup>{DETAIL_MOVEMENT_COLUMNS.map((column) => <col key={column.key} style={{ width: `${detailMovementColumnWidths[column.key] ?? DETAIL_MOVEMENT_WIDTHS[column.key]}px` }} />)}</colgroup>
                                                                         <thead>
                                                                             <tr style={{ backgroundColor: '#e0f2fe', borderBottom: '1px solid #bae6fd', color: '#0c4a6e' }}>
-                                                                                <SortableTh label="Fiş No" sortKey="documentNo" sortConfig={detailSortConfig} onSort={(k, event) => setDetailSortConfig((p) => toggleSort(p, k, event.shiftKey))} style={{ padding: '8px' }} />
-                                                                                <SortableTh label="Tarih" sortKey="movementDate" sortConfig={detailSortConfig} onSort={(k, event) => setDetailSortConfig((p) => toggleSort(p, k, event.shiftKey))} style={{ padding: '8px' }} />
-                                                                                <SortableTh label="Tür" sortKey="movementType" sortConfig={detailSortConfig} onSort={(k, event) => setDetailSortConfig((p) => toggleSort(p, k, event.shiftKey))} style={{ padding: '8px' }} />
-                                                                                <SortableTh label="Depo" sortKey="warehouse" sortConfig={detailSortConfig} onSort={(k, event) => setDetailSortConfig((p) => toggleSort(p, k, event.shiftKey))} style={{ padding: '8px' }} />
-                                                                                <SortableTh label="Miktar" sortKey="quantity" sortConfig={detailSortConfig} onSort={(k, event) => setDetailSortConfig((p) => toggleSort(p, k, event.shiftKey))} style={{ padding: '8px' }} />
-                                                                                <SortableTh label="Birim Fiyat" sortKey="unitPrice" sortConfig={detailSortConfig} onSort={(k, event) => setDetailSortConfig((p) => toggleSort(p, k, event.shiftKey))} style={{ padding: '8px' }} />
-                                                                                <SortableTh label="Tutar" sortKey="totalAmount" sortConfig={detailSortConfig} onSort={(k, event) => setDetailSortConfig((p) => toggleSort(p, k, event.shiftKey))} style={{ padding: '8px' }} />
-                                                                                <SortableTh label="Açıklama" sortKey="description" sortConfig={detailSortConfig} onSort={(k, event) => setDetailSortConfig((p) => toggleSort(p, k, event.shiftKey))} style={{ padding: '8px' }} />
+                                                                                {DETAIL_MOVEMENT_COLUMNS.map((column) => (
+                                                                                    <SortableTh
+                                                                                        key={column.key}
+                                                                                        label={column.label}
+                                                                                        sortKey={column.key}
+                                                                                        sortConfig={detailSortConfig}
+                                                                                        onSort={(key, event) => setDetailSortConfig((previous) => toggleSort(previous, key, event.shiftKey))}
+                                                                                        onResizeStart={(event) => resizeColumn(event, column.key, detailMovementColumnWidths, setDetailMovementColumnWidths)}
+                                                                                        style={{ padding: '8px', width: `${detailMovementColumnWidths[column.key] ?? DETAIL_MOVEMENT_WIDTHS[column.key]}px` }}
+                                                                                    />
+                                                                                ))}
                                                                             </tr>
                                                                         </thead>
                                                                         <tbody>
@@ -1184,6 +1321,49 @@ function ItemsPage({ shortcutMap, isShortcutModalOpen, onOpenMovement }) {
                                                                     </div>
                                                                 )}
                                                             </div>
+                                                                </div>
+                                                            )}
+                                                            {detailTab === 'recipe' && (
+                                                                <section role="tabpanel" id={`item-detail-recipe-${item.id}`} style={{ padding: 12, border: '1px solid #bae6fd', borderRadius: 6, background: '#fff' }}>
+                                                                    {detailRecipeLoading ? (
+                                                                        <p style={{ margin: 0, color: '#475569' }}>Reçete yükleniyor...</p>
+                                                                    ) : detailRecipeError ? (
+                                                                        <p role="alert" style={{ margin: 0, color: '#b91c1c' }}>{detailRecipeError}</p>
+                                                                    ) : detailRecipe ? (
+                                                                        <>
+                                                                            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 10 }}>
+                                                                                <strong>{detailRecipe.name || detailRecipe.outputItemName || 'Reçete'}</strong>
+                                                                                <span style={{ color: '#475569' }}>Çıktı miktarı: {detailRecipe.outputQuantity} {item.unit}</span>
+                                                                            </div>
+                                                                            {detailRecipe.lines?.length ? (
+                                                                                <div data-column-resize-container="true" style={{ overflowX: 'auto' }}>
+                                                                                    <table style={{ width: `${DETAIL_RECIPE_COLUMNS.reduce((totalWidth, column) => totalWidth + (detailRecipeColumnWidths[column.key] ?? DETAIL_RECIPE_WIDTHS[column.key]), 0)}px`, minWidth: '100%', tableLayout: 'fixed', borderCollapse: 'collapse', fontSize: 13, textAlign: 'left' }}>
+                                                                                        <colgroup>{DETAIL_RECIPE_COLUMNS.map((column) => <col key={column.key} style={{ width: `${detailRecipeColumnWidths[column.key] ?? DETAIL_RECIPE_WIDTHS[column.key]}px` }} />)}</colgroup>
+                                                                                        <thead><tr style={{ background: '#f1f5f9' }}>{DETAIL_RECIPE_COLUMNS.map((column) => (
+                                                                                            <ResizableTh
+                                                                                                key={column.key}
+                                                                                                label={column.label}
+                                                                                                onResizeStart={(event) => resizeColumn(event, column.key, detailRecipeColumnWidths, setDetailRecipeColumnWidths)}
+                                                                                                style={{ padding: 8, width: `${detailRecipeColumnWidths[column.key] ?? DETAIL_RECIPE_WIDTHS[column.key]}px` }}
+                                                                                            />
+                                                                                        ))}</tr></thead>
+                                                                                        <tbody>{detailRecipe.lines.map((line) => (
+                                                                                            <tr key={line.id || line.componentItemId} style={{ borderTop: '1px solid #e2e8f0' }}>
+                                                                                                <td style={{ padding: 8 }}>{line.componentItemCode || '-'}</td>
+                                                                                                <td style={{ padding: 8 }}>{line.componentItemName || '-'}</td>
+                                                                                                <td style={{ padding: 8 }}>{line.quantity}</td>
+                                                                                                <td style={{ padding: 8 }}>{line.unit}</td>
+                                                                                            </tr>
+                                                                                        ))}</tbody>
+                                                                                    </table>
+                                                                                </div>
+                                                                            ) : (
+                                                                                <p style={{ margin: 0, color: '#64748b' }}>Reçetede malzeme satırı bulunmuyor.</p>
+                                                                            )}
+                                                                        </>
+                                                                    ) : null}
+                                                                </section>
+                                                            )}
                                                         </td>
                                                     </tr>
                                                 )}
@@ -1251,6 +1431,13 @@ function ItemsPage({ shortcutMap, isShortcutModalOpen, onOpenMovement }) {
                         </div>
 
                         <form ref={formRef} noValidate onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                            <ActiveCancelActions
+                                submitAction={<button type="submit" style={{ padding: '9px 22px', backgroundColor: '#2563eb', color: '#ffffff', border: 'none', borderRadius: '6px', fontWeight: '600', cursor: 'pointer' }}>Tamam ({shortcutMap.SAVE_RECORD})</button>}
+                                checked={formData.isActive}
+                                onChange={(isActive) => setFormData((current) => ({ ...current, isActive, isDefault: isActive ? current.isDefault : false }))}
+                                onCancel={() => setIsModalOpen(false)}
+                                cancelLabel={`İptal (${shortcutMap.CLOSE_MODAL})`}
+                            />
                             <div
                                 role="tabpanel"
                                 id="item-editor-panel-details"
@@ -1506,18 +1693,7 @@ function ItemsPage({ shortcutMap, isShortcutModalOpen, onOpenMovement }) {
                                 )}
                             </div>
 
-                            <ActiveCancelActions
-                                checked={formData.isActive}
-                                onChange={(isActive) => setFormData((current) => ({ ...current, isActive, isDefault: isActive ? current.isDefault : false }))}
-                                onCancel={() => setIsModalOpen(false)}
-                                cancelLabel={`İptal (${shortcutMap.CLOSE_MODAL})`}
-                            />
                             {error && <div role="alert" style={{ color: '#b91c1c', fontSize: '13px' }}>{error}</div>}
-                            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '12px', borderTop: '1px solid #e2e8f0', paddingTop: '14px' }}>
-                                <button type="submit" style={{ padding: '9px 22px', backgroundColor: '#2563eb', color: '#ffffff', border: 'none', borderRadius: '6px', fontWeight: '600', cursor: 'pointer' }}>
-                                    Tamam ({shortcutMap.SAVE_RECORD})
-                                </button>
-                            </div>
                         </form>
                     </div>
                 </div>

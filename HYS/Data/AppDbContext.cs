@@ -39,6 +39,7 @@ namespace HYS.Data
         public DbSet<FixedAssetDefinition> FixedAssetDefinitions { get; set; }
         public DbSet<CurrentAccount> CurrentAccounts { get; set; }
         public DbSet<CurrentDefinition> CurrentDefinitions { get; set; }
+        public DbSet<CurrentBankAccount> CurrentBankAccounts { get; set; }
         public DbSet<AssetCustody> AssetCustodies { get; set; }
         public DbSet<SalesContract> SalesContracts { get; set; }
         public DbSet<ContractUnitPrice> ContractUnitPrices { get; set; }
@@ -437,6 +438,9 @@ namespace HYS.Data
                 .Property(current => current.CategoryId)
                 .HasColumnName("KATEGORI");
             modelBuilder.Entity<CurrentAccount>()
+                .Property(current => current.ActivityId)
+                .HasColumnName("FAALIYETID");
+            modelBuilder.Entity<CurrentAccount>()
                 .Property(current => current.PaymentMethodId)
                 .HasColumnName("ODEMESEKLIID");
             modelBuilder.Entity<CurrentAccount>()
@@ -505,6 +509,12 @@ namespace HYS.Data
                 .OnDelete(DeleteBehavior.Restrict);
 
             modelBuilder.Entity<CurrentAccount>()
+                .HasOne(current => current.Activity)
+                .WithMany()
+                .HasForeignKey(current => current.ActivityId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<CurrentAccount>()
                 .HasOne(current => current.PaymentMethod)
                 .WithMany()
                 .HasForeignKey(current => current.PaymentMethodId)
@@ -519,6 +529,23 @@ namespace HYS.Data
             modelBuilder.Entity<CurrentDefinition>()
                 .HasIndex(definition => new { definition.Kind, definition.Code })
                 .IsUnique();
+
+            modelBuilder.Entity<CurrentBankAccount>()
+                .HasOne(account => account.Current)
+                .WithMany(current => current.BankAccounts)
+                .HasForeignKey(account => account.CurrentId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<CurrentBankAccount>()
+                .HasOne(account => account.BankDefinition)
+                .WithMany()
+                .HasForeignKey(account => account.BankDefinitionId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<CurrentBankAccount>()
+                .HasIndex(account => account.CurrentId)
+                .IsUnique()
+                .HasFilter("[IsDefault] = 1");
 
             modelBuilder.Entity<FixedAsset>()
                 .Property(asset => asset.Id)

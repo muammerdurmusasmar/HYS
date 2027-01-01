@@ -42,11 +42,27 @@ public sealed class MaterialRecipesController(AppDbContext db) : ControllerBase
         [FromBody] SaveMaterialRecipeRequest request,
         CancellationToken cancellationToken)
     {
-        var outputItem = await db.Items.FirstOrDefaultAsync(item => item.Id == itemId && item.IsActive, cancellationToken);
+        var outputItem = await db.Items.FirstOrDefaultAsync(item => item.Id == itemId, cancellationToken);
         if (outputItem is null) return NotFound("Mamül/yarı mamül malzeme kartı bulunamadı.");
 
         if (!IsRecipeOutput(outputItem.Category))
             return BadRequest("Reçete yalnızca Mamül veya Yarı Mamül kategori kartlarında kullanılabilir.");
+        if (!outputItem.IsActive && request.IsActive)
+            return BadRequest("Pasif malzeme reçetesi etkinleştirilemez.");
+
+        if (!outputItem.IsActive)
+        {
+            var inactiveOutputRecipe = await db.MaterialRecipes
+                .Include(recipe => recipe.OutputItem)
+                .Include(recipe => recipe.Lines)
+                    .ThenInclude(line => line.ComponentItem)
+                .FirstOrDefaultAsync(recipe => recipe.OutputItemId == itemId, cancellationToken);
+
+            if (inactiveOutputRecipe is null) return NoContent();
+            inactiveOutputRecipe.IsActive = false;
+            await db.SaveChangesAsync(cancellationToken);
+            return Ok(ToDto(inactiveOutputRecipe));
+        }
 
         var normalizedLines = await NormalizeLinesAsync(itemId, request.Lines, cancellationToken);
         if (normalizedLines.Error is not null) return BadRequest(normalizedLines.Error);

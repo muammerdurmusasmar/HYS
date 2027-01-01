@@ -15,7 +15,7 @@ test('Asset cards expose the screenshot fields and use definition catalogs', () 
         'Varlık Türü',
         'Sarf Yeri',
         'Bağlı Olduğu Varlık Kodu',
-        'Araç Sahibi',
+        'Cari',
         'Gider Merkezi',
         'Barkod Kodu',
         'Kayıt Kullanımda',
@@ -64,9 +64,7 @@ test('Current cards expose the requested fields and submit country IDs as number
         'Şehir',
         'ÜlkeID',
         'Ülke',
-        'Ödeme Şekli Kodu',
         'Ödeme Şekli',
-        'Ödeme Vadesi Kodu',
         'Ödeme Vadesi',
         'Aracı',
         'Vergi No',
@@ -109,6 +107,24 @@ test('Fixed asset cards expose the requested legacy fields and ID/name pairs', (
     assert.match(source, /brandId: form\.brandId \? Number\(form\.brandId\) : null/);
     assert.match(source, /modelId: form\.modelId \? Number\(form\.modelId\) : null/);
     assert.match(source, /colorId: form\.colorId \? Number\(form\.colorId\) : null/);
+});
+
+test('Current cards expose separate bank and attachment tabs and activity selection', () => {
+    const source = readSource('./CurrentsPage.jsx');
+    const detailsPanel = source.slice(
+        source.indexOf('id="current-editor-panel-details"'),
+        source.indexOf('id="current-editor-panel-banks"')
+    );
+
+    for (const label of ['Faaliyet', 'Banka Bilgileri', 'Dosyalar', 'Vergi No', 'Vergi Dairesi', 'IBAN', 'Varsayılan']) {
+        assert.ok(source.includes(label), `${label} should be available on current cards`);
+    }
+    assert.match(detailsPanel, /setSelect\('paymentMethodId', 'Ödeme Şekli'/);
+    assert.match(detailsPanel, /setSelect\('paymentTermId', 'Ödeme Vadesi'/);
+    assert.doesNotMatch(detailsPanel, /Ödeme Şekli Kodu|Ödeme Vadesi Kodu/);
+    assert.match(source, /bankAccounts: bankAccountsToSave\.map/);
+    assert.match(source, /EntityAttachments entityType="currents"[^>]+embedded/);
+    assert.match(source, /FINANCE_DEFINITIONS_URL/);
 });
 
 test('Finance definition and rate lists expose their requested linked fields', () => {

@@ -13,6 +13,8 @@ import ActionButton from '../components/ActionButton';
 import ActiveCancelActions from '../components/ActiveCancelActions';
 import PageFilterView, { PageFilterGroup } from '../components/PageFilterView';
 import PageViewTabs from '../components/PageViewTabs';
+import ExistingDataSelect from '../components/ExistingDataSelect';
+import { getExistingDataOptions } from '../components/existingDataOptions';
 import useColumnLayout from '../hooks/useColumnLayout';
 import useTableGrouping from '../hooks/useTableGrouping';
 import useTablePreferences from '../hooks/useTablePreferences';
@@ -107,6 +109,18 @@ const errorText = (error) => error?.message || 'İşlem tamamlanamadı.';
 const numberValue = (value) => (value === '' || value == null ? 0 : Number(value));
 const amount = (value) => Number(value || 0).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const dateOnly = (value) => (value ? String(value).slice(0, 10) : '');
+const getFinanceFilterValues = (row) => ({
+  number: row.number,
+  movementDate: dateOnly(row.movementDate),
+  movementTime: row.movementTime,
+  currentName: row.currentName,
+  cashName: row.cashName,
+  statusName: row.statusName,
+  balanceUsd: row.balanceUsd,
+  balanceHas: row.balanceHas,
+  isActive: row.isActive ? 'Evet' : 'Hayır',
+  description: row.description,
+});
 const localDateTime = (date, time) => (date ? `${date}T${time || '00:00'}` : null);
 const eventToCombo = (event) => {
   const ignoredKeys = ['Control', 'Shift', 'Alt', 'Meta'];
@@ -243,20 +257,12 @@ export default function FinanceMovementsPage({ shortcutMap = { NEW_RECORD: 'Ctrl
 
   const filteredRows = useMemo(() => {
     return rows.filter((row) => {
-      const values = {
-        number: row.number,
-        movementDate: dateOnly(row.movementDate),
-        movementTime: row.movementTime,
-        currentName: row.currentName,
-        cashName: row.cashName,
-        statusName: row.statusName,
-        balanceUsd: row.balanceUsd,
-        balanceHas: row.balanceHas,
-        isActive: row.isActive ? 'Evet' : 'Hayır',
-        description: row.description,
-      };
       return Object.entries(filters).every(([key, value]) =>
-        !value.trim() || String(values[key] ?? '').toLocaleLowerCase('tr-TR').includes(value.trim().toLocaleLowerCase('tr-TR'))
+        !value.trim() || (
+          ['movementDate', 'balanceUsd', 'balanceHas'].includes(key)
+            ? String(getFinanceFilterValues(row)[key] ?? '').toLocaleLowerCase('tr-TR').includes(value.trim().toLocaleLowerCase('tr-TR'))
+            : String(getFinanceFilterValues(row)[key] ?? '').toLocaleLowerCase('tr-TR') === value.trim().toLocaleLowerCase('tr-TR')
+        )
       );
     });
   }, [filters, rows]);
@@ -550,8 +556,14 @@ export default function FinanceMovementsPage({ shortcutMap = { NEW_RECORD: 'Ctrl
     <form className="finance-modal" onSubmit={save} role="dialog" aria-modal="true" aria-labelledby="finance-editor-title">
       <header>
         <h2 id="finance-editor-title">{selected ? 'Finans hareketini düzenle' : 'Yeni finans hareketi'}</h2>
-        <ActionButton action="cancel" variant="secondary" onClick={closeEditor}>Kapat</ActionButton>
       </header>
+      <ActiveCancelActions
+        submitAction={<ActionButton action="save" variant="secondary" type="submit" disabled={saving || Boolean(form.lines.some((line) => line.inventoryDetailsRestricted || (line.affectsInventory && !canManageInventory)))}>{saving ? 'Kaydediliyor...' : 'Kaydet'}</ActionButton>}
+        checked={form.isActive}
+        onChange={(isActive) => updateForm('isActive', isActive)}
+        onCancel={closeEditor}
+        cancelLabel="Vazgeç"
+      />
       <div className="finance-form-grid">
         <FormField label="Hareket numarası"><input value={form.number} onChange={(event) => updateForm('number', event.target.value)} /></FormField>
         <FormField label="Cari"><select value={form.currentAccountId} onChange={(event) => { updateForm('currentAccountId', event.target.value); loadBalance(event.target.value, form.movementDate, selected?.id); }} required>
@@ -573,7 +585,6 @@ export default function FinanceMovementsPage({ shortcutMap = { NEW_RECORD: 'Ctrl
         <FormField label="Teslim tarihi"><input type="date" value={form.deliveredAt} onChange={(event) => updateForm('deliveredAt', event.target.value)} /></FormField>
         <FormField label="Açıklama"><input value={form.description} onChange={(event) => updateForm('description', event.target.value)} /></FormField>
       </div>
-      <ActiveCancelActions checked={form.isActive} onChange={(isActive) => updateForm('isActive', isActive)} onCancel={closeEditor} cancelLabel="Vazgeç" style={{ margin: '14px 0' }} />
       {balance && <div className="finance-summary finance-balance-preview">
         <span>Önceki TRY <b>{amount(balance.balanceTry)}</b></span><span>USD <b>{amount(balance.balanceUsd)}</b></span><span>HAS <b>{amount(balance.balanceHas)}</b></span>
       </div>}
@@ -594,9 +605,6 @@ export default function FinanceMovementsPage({ shortcutMap = { NEW_RECORD: 'Ctrl
             </div>
           </div>
       {renderLineTable()}
-      <footer className="finance-modal-footer">
-        <ActionButton action="save" variant="secondary" type="submit" disabled={saving || Boolean(form.lines.some((line) => line.inventoryDetailsRestricted || (line.affectsInventory && !canManageInventory)))}>{saving ? 'Kaydediliyor...' : 'Kaydet'}</ActionButton>
-      </footer>
     </form>
   );
 
@@ -617,22 +625,13 @@ export default function FinanceMovementsPage({ shortcutMap = { NEW_RECORD: 'Ctrl
             {fields.map(([key, label]) => (
               <label className="hys-page-filter-field" key={key}>
                 {label}
-                {key === 'statusName' ? (
-                  <select value={filters.statusName} onChange={(event) => setFilters((current) => ({ ...current, statusName: event.target.value }))}>
-                    <option value="">Tümü</option>
-                    {orderedStatusDefinitions.map((item) => (
-                      <option key={item.id} value={item.name}>{item.isDefault ? `★ ${item.name}` : item.name}</option>
-                    ))}
-                  </select>
-                ) : key === 'isActive' ? (
-                  <select value={filters.isActive} onChange={(event) => setFilters((current) => ({ ...current, isActive: event.target.value }))}>
-                    <option value="">Tümü</option>
-                    <option value="Evet">Aktif</option>
-                    <option value="Hayır">Pasif</option>
-                  </select>
-                ) : (
-                  <input value={filters[key]} onChange={(event) => setFilters((current) => ({ ...current, [key]: event.target.value }))} />
-                )}
+                {['movementDate', 'balanceUsd', 'balanceHas'].includes(key)
+                  ? <input type={key === 'movementDate' ? 'date' : 'number'} value={filters[key]} onChange={(event) => setFilters((current) => ({ ...current, [key]: event.target.value }))} />
+                  : <ExistingDataSelect
+                    value={filters[key]}
+                    options={getExistingDataOptions(rows, (row) => getFinanceFilterValues(row)[key], (row, value) => key === 'statusName' ? orderedStatusDefinitions.find((item) => item.name === value)?.isDefault ? `★ ${value}` : value : value)}
+                    onChange={(value) => setFilters((current) => ({ ...current, [key]: value }))}
+                  />}
               </label>
             ))}
           </PageFilterGroup>
@@ -774,7 +773,14 @@ export default function FinanceMovementsPage({ shortcutMap = { NEW_RECORD: 'Ctrl
       {editing && selected && (
         <div className="finance-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) closeEditor(); }}>
           <form className="finance-modal" onSubmit={save} role="dialog" aria-modal="true" aria-labelledby="finance-editor-title">
-            <header><h2 id="finance-editor-title">Finans hareketini düzenle</h2><ActionButton action="cancel" variant="secondary" onClick={closeEditor}>Kapat</ActionButton></header>
+            <header><h2 id="finance-editor-title">Finans hareketini düzenle</h2></header>
+            <ActiveCancelActions
+              submitAction={<ActionButton action="save" variant="secondary" type="submit" disabled={saving || Boolean(form.lines.some((line) => line.inventoryDetailsRestricted || (line.affectsInventory && !canManageInventory)))}>{saving ? 'Kaydediliyor...' : 'Kaydet'}</ActionButton>}
+              checked={form.isActive}
+              onChange={(isActive) => updateForm('isActive', isActive)}
+              onCancel={closeEditor}
+              cancelLabel="Vazgeç"
+            />
             <div className="finance-form-grid">
               <FormField label="Hareket numarası"><input value={form.number} onChange={(event) => updateForm('number', event.target.value)} /></FormField>
               <FormField label="Cari"><select value={form.currentAccountId} onChange={(event) => { updateForm('currentAccountId', event.target.value); loadBalance(event.target.value, form.movementDate, selected?.id); }} required>
@@ -796,7 +802,6 @@ export default function FinanceMovementsPage({ shortcutMap = { NEW_RECORD: 'Ctrl
               <FormField label="Teslim tarihi"><input type="date" value={form.deliveredAt} onChange={(event) => updateForm('deliveredAt', event.target.value)} /></FormField>
               <FormField label="Açıklama"><input value={form.description} onChange={(event) => updateForm('description', event.target.value)} /></FormField>
             </div>
-            <ActiveCancelActions checked={form.isActive} onChange={(isActive) => updateForm('isActive', isActive)} onCancel={closeEditor} cancelLabel="Vazgeç" />
             {balance && <div className="finance-summary finance-balance-preview">
               <span>Önceki TRY <b>{amount(balance.balanceTry)}</b></span><span>USD <b>{amount(balance.balanceUsd)}</b></span><span>HAS <b>{amount(balance.balanceHas)}</b></span>
             </div>}
@@ -817,9 +822,6 @@ export default function FinanceMovementsPage({ shortcutMap = { NEW_RECORD: 'Ctrl
                         </div>
                       </div>
             {renderLineTable()}
-            <footer className="finance-modal-footer">
-              <ActionButton action="save" variant="secondary" type="submit" disabled={saving || Boolean(form.lines.some((line) => line.inventoryDetailsRestricted || (line.affectsInventory && !canManageInventory)))}>{saving ? 'Kaydediliyor...' : 'Kaydet'}</ActionButton>
-            </footer>
           </form>
         </div>
       )}

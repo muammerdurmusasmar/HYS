@@ -14,6 +14,8 @@ import useTableGrouping from '../hooks/useTableGrouping';
 import ActionButton from '../components/ActionButton';
 import PageFilterView, { PageFilterGroup } from '../components/PageFilterView';
 import PageViewTabs from '../components/PageViewTabs';
+import ExistingDataSelect from '../components/ExistingDataSelect';
+import { getExistingDataOptions } from '../components/existingDataOptions';
 import { INVENTORY_OPERATION_TYPE_OPTIONS } from '../data/menuRegistry';
 import {
     buildWarehouseItemSearchUrl,
@@ -751,11 +753,11 @@ function ItemMovementsPage({ shortcutMap, isShortcutModalOpen, initialEditMoveme
                             <label className="hys-page-filter-field">Bitiş Tarihi<input type="date" value={movementFilterDraft.dateTo} onChange={(event) => setMovementFilterDraft((draft) => ({ ...draft, dateTo: event.target.value }))} /></label>
                         </PageFilterGroup>
                         <PageFilterGroup title="Depo ve malzeme">
-                            <label className="hys-page-filter-field">Depo<select value={movementFilterDraft.warehouseId} onChange={(event) => setMovementFilterDraft((draft) => ({ ...draft, warehouseId: event.target.value }))}><option value="">Tümü</option>{activeWarehouses.map((warehouse) => <option key={warehouse.id} value={warehouse.id}>{warehouse.code} - {warehouse.name}</option>)}</select></label>
-                            <label className="hys-page-filter-field">Malzeme<select value={movementFilterDraft.itemId} onChange={(event) => setMovementFilterDraft((draft) => ({ ...draft, itemId: event.target.value }))}><option value="">Tümü</option>{activeItems.map((item) => <option key={item.id} value={item.id}>{item.code} - {item.name}</option>)}</select></label>
+                            <label className="hys-page-filter-field">Depo<ExistingDataSelect value={movementFilterDraft.warehouseId} options={getExistingDataOptions(warehouses, (warehouse) => warehouse.id, (warehouse) => `${warehouse.code} - ${warehouse.name}`)} onChange={(value) => setMovementFilterDraft((draft) => ({ ...draft, warehouseId: value }))} /></label>
+                            <label className="hys-page-filter-field">Malzeme<ExistingDataSelect value={movementFilterDraft.itemId} options={getExistingDataOptions(items, (item) => item.id, (item) => `${item.code} - ${item.name}`)} onChange={(value) => setMovementFilterDraft((draft) => ({ ...draft, itemId: value }))} /></label>
                         </PageFilterGroup>
                         <PageFilterGroup title="Hareket bilgileri">
-                            <label className="hys-page-filter-field">Hareket Türü<select value={movementFilterDraft.movementType} onChange={(event) => setMovementFilterDraft((draft) => ({ ...draft, movementType: event.target.value }))}><option value="">Tümü</option><option value="1">+ Stok Girişi</option><option value="2">- Stok Çıkışı</option><option value="warehouse-transfer">Depo Transferi</option></select></label>
+                            <label className="hys-page-filter-field">Hareket Türü<ExistingDataSelect value={movementFilterDraft.movementType} options={getExistingDataOptions(INVENTORY_OPERATION_TYPE_OPTIONS, (option) => option.value, (option) => option.label)} onChange={(value) => setMovementFilterDraft((draft) => ({ ...draft, movementType: value }))} /></label>
                             <label className="hys-page-filter-field">Fiş / Belge / Açıklama<input value={movementFilterDraft.search} onChange={(event) => setMovementFilterDraft((draft) => ({ ...draft, search: event.target.value }))} placeholder="Ara..." /></label>
                         </PageFilterGroup>
                     </>
@@ -764,7 +766,11 @@ function ItemMovementsPage({ shortcutMap, isShortcutModalOpen, initialEditMoveme
                         {BALANCE_COLUMNS.filter((column) => column.filterKey).map((column) => (
                             <label className="hys-page-filter-field" key={column.filterKey}>
                                 {column.label}
-                                <input value={balFilters[column.filterKey]} placeholder={column.placeholder} onChange={(event) => handleBalFilter(column.filterKey, event.target.value)} />
+                                <ExistingDataSelect
+                                    value={balFilters[column.filterKey]}
+                                    options={getExistingDataOptions(balances, (balance) => column.cell(balance))}
+                                    onChange={(value) => handleBalFilter(column.filterKey, value)}
+                                />
                             </label>
                         ))}
                     </PageFilterGroup>

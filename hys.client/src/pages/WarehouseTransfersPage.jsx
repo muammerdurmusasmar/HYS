@@ -9,6 +9,8 @@ import { hasPermission } from '../auth/permissionAccess';
 import ActionButton from '../components/ActionButton';
 import PageFilterView from '../components/PageFilterView';
 import PageViewTabs from '../components/PageViewTabs';
+import ExistingDataSelect from '../components/ExistingDataSelect';
+import { getExistingDataOptions } from '../components/existingDataOptions';
 import useColumnLayout from '../hooks/useColumnLayout';
 import ExcelExportButton from '../components/ExcelExportButton';
 import ColumnGroupingBar from '../components/ColumnGroupingBar';
@@ -65,8 +67,8 @@ const todayStr = () => new Date().toISOString().slice(0, 10);
 const TRANSFER_COLUMNS = [
     { key: 'documentNo', label: 'Transfer No', filterKey: 'documentNo', placeholder: 'İçerir...', cell: (t) => t.documentNo },
     { key: 'movementDate', label: 'Tarih', filterKey: 'date', placeholder: 'YYYY-AA-GG', cell: (t) => String(t.movementDate || '').slice(0, 10) },
-    { key: 'fromWarehouse', label: 'Kaynak Depo (Çıkış)', filterKey: 'fromWarehouse', placeholder: 'İçerir...', cell: (t) => `⬆ ${t.fromWarehouseCode} - ${t.fromWarehouseName}` },
-    { key: 'toWarehouse', label: 'Hedef Depo (Giriş)', filterKey: 'toWarehouse', placeholder: 'İçerir...', cell: (t) => `⬇ ${t.toWarehouseCode} - ${t.toWarehouseName}` },
+    { key: 'fromWarehouse', label: 'Kaynak Depo (Çıkış)', filterKey: 'fromWarehouse', placeholder: 'İçerir...', cell: (t) => `⬆ ${t.fromWarehouseCode} - ${t.fromWarehouseName}`, filterValue: (t) => `${t.fromWarehouseCode} - ${t.fromWarehouseName}` },
+    { key: 'toWarehouse', label: 'Hedef Depo (Giriş)', filterKey: 'toWarehouse', placeholder: 'İçerir...', cell: (t) => `⬇ ${t.toWarehouseCode} - ${t.toWarehouseName}`, filterValue: (t) => `${t.toWarehouseCode} - ${t.toWarehouseName}` },
     { key: 'item', label: 'Malzeme', filterKey: 'item', placeholder: 'İçerir...', cell: (t) => `${t.itemCode} - ${t.itemName}` },
     { key: 'quantity', label: 'Miktar', filterKey: 'quantity', placeholder: 'Ara...', cell: (t) => `${t.quantity} ${t.itemUnit}` },
     { key: 'sourceType', label: 'Kaynak', filterKey: 'source', placeholder: 'İçerir...', cell: (t) => SOURCE_LABELS[t.sourceType] || t.sourceType },
@@ -519,7 +521,17 @@ function WarehouseTransfersPage({ shortcutMap, isShortcutModalOpen, initialEditD
                 {TRANSFER_COLUMNS.map((column) => (
                     <label className="hys-page-filter-field" key={column.filterKey}>
                         {column.label}
-                        <input value={filters[column.filterKey]} placeholder={column.placeholder} onChange={(event) => handleFilterChange(column.filterKey, event.target.value)} />
+                        {column.filterKey === 'date' ? (
+                            <input type="date" value={filters[column.filterKey]} onChange={(event) => handleFilterChange(column.filterKey, event.target.value)} />
+                        ) : column.filterKey === 'quantity' ? (
+                            <input type="number" step="any" value={filters[column.filterKey]} onChange={(event) => handleFilterChange(column.filterKey, event.target.value)} />
+                        ) : (
+                            <ExistingDataSelect
+                                value={filters[column.filterKey]}
+                                options={getExistingDataOptions(transfers, (transfer) => column.filterValue ? column.filterValue(transfer) : column.cell(transfer))}
+                                onChange={(value) => handleFilterChange(column.filterKey, value)}
+                            />
+                        )}
                     </label>
                 ))}
             </PageFilterView>

@@ -14,6 +14,8 @@ import ActionButton from '../components/ActionButton';
 import ActiveCancelActions from '../components/ActiveCancelActions';
 import PageFilterView from '../components/PageFilterView';
 import PageViewTabs from '../components/PageViewTabs';
+import ExistingDataSelect from '../components/ExistingDataSelect';
+import { getExistingDataOptions } from '../components/existingDataOptions';
 
 const API_URL = 'https://localhost:7027/api/sales-contracts';
 const KEYS = ['id', 'number', 'name', 'customerName', 'startDate', 'endDate', 'currencyCode', 'unitPriceCount', 'isActive'];
@@ -94,7 +96,10 @@ function SalesContractsPage() {
         if (!filter) return true;
         const column = COLUMNS.find((item) => item.key === key);
         const value = typeof column.value === 'function' ? column.value({ ...contract, unitPriceCount: contract.unitPrices?.length || 0 }) : key === 'unitPriceCount' ? contract.unitPrices?.length : contract[column.value];
-        return String(value ?? '').toLocaleLowerCase('tr-TR').includes(filter);
+        const normalizedValue = String(value ?? '').toLocaleLowerCase('tr-TR');
+        return ['id', 'startDate', 'endDate', 'unitPriceCount'].includes(key)
+            ? normalizedValue.includes(filter)
+            : normalizedValue === filter;
     })), [contracts, filters]);
     const sortedRows = useMemo(() => sortRows(filteredRows, sortConfig, (row, key) => {
         if (key === 'unitPriceCount') return row.unitPrices?.length || 0;
@@ -125,15 +130,16 @@ function SalesContractsPage() {
                 {COLUMNS.map((column) => (
                     <label className="hys-page-filter-field" key={column.key}>
                         {column.label}
-                        {column.key === 'isActive' ? (
-                            <select value={filters.isActive} onChange={(event) => { setFilters((current) => ({ ...current, isActive: event.target.value })); setPage(1); }}>
-                                <option value="">Tümü</option>
-                                <option value="aktif">Aktif</option>
-                                <option value="pasif">Pasif</option>
-                            </select>
-                        ) : (
-                            <input value={filters[column.key]} placeholder="İçerir…" onChange={(event) => { setFilters((current) => ({ ...current, [column.key]: event.target.value })); setPage(1); }} />
-                        )}
+                        {['id', 'startDate', 'endDate', 'unitPriceCount'].includes(column.key)
+                            ? <input type={['id', 'unitPriceCount'].includes(column.key) ? 'number' : 'text'} value={filters[column.key]} placeholder="Ara…" onChange={(event) => { setFilters((current) => ({ ...current, [column.key]: event.target.value })); setPage(1); }} />
+                            : <ExistingDataSelect
+                                value={filters[column.key]}
+                                options={getExistingDataOptions(contracts, (contract) => {
+                                    const value = typeof column.value === 'function' ? column.value({ ...contract, unitPriceCount: contract.unitPrices?.length || 0 }) : contract[column.value];
+                                    return value === '-' ? '' : value;
+                                })}
+                                onChange={(value) => { setFilters((current) => ({ ...current, [column.key]: value })); setPage(1); }}
+                            />}
                     </label>
                 ))}
             </PageFilterView>
@@ -191,6 +197,12 @@ function SalesContractsPage() {
             {modalOpen && <div className="hys-full-page-editor" role="presentation">
                 <form onSubmit={saveContract} style={{ width: 'min(900px, 96vw)', maxHeight: '94vh', overflowY: 'auto', padding: '22px', borderRadius: '10px', background: '#fff', boxShadow: '0 12px 40px #0003' }}>
                     <h2 style={{ margin: '0 0 16px', fontSize: '19px' }}>{editingId ? 'Sözleşmeyi Düzenle' : 'Yeni Sözleşme'}</h2>
+                    <ActiveCancelActions
+                        submitAction={<button type="submit" disabled={saving} style={{ ...BUTTON, border: 0, background: '#2563eb', color: '#fff' }}>{saving ? 'Kaydediliyor…' : 'Kaydet'}</button>}
+                        checked={form.isActive}
+                        onChange={(isActive) => setForm((current) => ({ ...current, isActive }))}
+                        onCancel={() => setModalOpen(false)}
+                    />
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '10px' }}>
                         {[['number', 'Sözleşme No'], ['name', 'Sözleşme Adı'], ['customerName', 'Müşteri'], ['currencyCode', 'Para Birimi']].map(([key, label]) => <label key={key} style={{ fontSize: '13px', fontWeight: 600 }}>{label}<input required maxLength={key === 'number' ? 40 : key === 'currencyCode' ? 3 : 150} value={form[key] || ''} onChange={(event) => setForm((current) => ({ ...current, [key]: event.target.value }))} style={{ ...INPUT, marginTop: '5px', textTransform: key === 'currencyCode' ? 'uppercase' : undefined }} /></label>)}
                         <label style={{ fontSize: '13px', fontWeight: 600 }}>Başlangıç Tarihi<input required type="date" value={form.startDate || ''} onChange={(event) => setForm((current) => ({ ...current, startDate: event.target.value }))} style={{ ...INPUT, marginTop: '5px' }} /></label>
@@ -198,9 +210,7 @@ function SalesContractsPage() {
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '20px', marginBottom: '8px' }}><h3 style={{ margin: 0, fontSize: '15px' }}>Birim Fiyat Listesi</h3><ActionButton action="add" onClick={() => setForm((current) => ({ ...current, unitPrices: [...current.unitPrices, EMPTY_PRICE()] }))}>Satır Ekle</ActionButton></div>
                     <div style={{ overflowX: 'auto' }}><table style={{ width: '100%', minWidth: '650px', borderCollapse: 'collapse' }}><thead><tr style={{ background: '#f1f5f9' }}>{['Kod', 'Açıklama', 'Birim', `Birim Fiyat (${form.currencyCode || 'TRY'})`, ''].map((label) => <th key={label} style={{ padding: '7px', textAlign: 'left', fontSize: '12px' }}>{label}</th>)}</tr></thead><tbody>{form.unitPrices.map((price, index) => <tr key={`${index}-${price.id || 'new'}`}><td style={{ padding: '4px' }}><input required maxLength={40} value={price.code} onChange={(event) => updatePrice(index, 'code', event.target.value)} style={INPUT} /></td><td style={{ padding: '4px' }}><input required maxLength={200} value={price.description} onChange={(event) => updatePrice(index, 'description', event.target.value)} style={INPUT} /></td><td style={{ padding: '4px' }}><input required maxLength={30} value={price.unit} onChange={(event) => updatePrice(index, 'unit', event.target.value)} style={INPUT} /></td><td style={{ padding: '4px' }}><input required type="number" min="0" step="0.01" value={price.unitPrice} onChange={(event) => updatePrice(index, 'unitPrice', event.target.value)} style={INPUT} /></td><td style={{ padding: '4px' }}><ActionButton action="delete" variant="danger" disabled={form.unitPrices.length <= 1} onClick={() => setForm((current) => ({ ...current, unitPrices: current.unitPrices.filter((_, rowIndex) => rowIndex !== index) }))}>Sil</ActionButton></td></tr>)}</tbody></table></div>
-                    <ActiveCancelActions checked={form.isActive} onChange={(isActive) => setForm((current) => ({ ...current, isActive }))} onCancel={() => setModalOpen(false)} />
                     {error && <div role="alert" style={{ color: '#b91c1c', marginBottom: '12px', fontSize: '13px' }}>{error}</div>}
-                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', borderTop: '1px solid #e2e8f0', paddingTop: '14px' }}><button type="submit" disabled={saving} style={{ ...BUTTON, border: 0, background: '#2563eb', color: '#fff' }}>{saving ? 'Kaydediliyor…' : 'Kaydet'}</button></div>
                 </form>
             </div>}
         </div>

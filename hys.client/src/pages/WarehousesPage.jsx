@@ -16,6 +16,8 @@ import ActionButton from '../components/ActionButton';
 import ActiveCancelActions from '../components/ActiveCancelActions';
 import PageFilterView from '../components/PageFilterView';
 import PageViewTabs from '../components/PageViewTabs';
+import ExistingDataSelect from '../components/ExistingDataSelect';
+import { getExistingDataOptions } from '../components/existingDataOptions';
 import EntityAttachments from '../components/EntityAttachments';
 import DefaultAttachmentIcon from '../components/DefaultAttachmentIcon';
 
@@ -318,16 +320,17 @@ function WarehousesPage({ shortcutMap, isShortcutModalOpen }) {
     };
 
     const filteredWarehouses = warehouses.filter((w) => {
-        const match = (val, filterVal) =>
-            String(val ?? '')
-                .toLocaleLowerCase('tr-TR')
-                .includes(filterVal.trim().toLocaleLowerCase('tr-TR'));
+        const match = (val, filterVal, partial = false) => {
+            const normalizedValue = String(val ?? '').toLocaleLowerCase('tr-TR');
+            const normalizedFilter = filterVal.trim().toLocaleLowerCase('tr-TR');
+            return !normalizedFilter || (partial ? normalizedValue.includes(normalizedFilter) : normalizedValue === normalizedFilter);
+        };
 
         const sourceText = SOURCE_LABELS[w.sourceType] || String(w.sourceType);
         const statusText = w.isActive ? 'Aktif' : 'Pasif';
 
         return (
-            match(w.id, filters.id) &&
+            match(w.id, filters.id, true) &&
             match(w.defaultImageDataUrl ? 'Var' : 'Yok', filters.image) &&
             match(w.code, filters.code) &&
             match(w.name, filters.name) &&
@@ -431,15 +434,16 @@ function WarehousesPage({ shortcutMap, isShortcutModalOpen }) {
                 {warehouseColumns.map((column) => (
                     <label className="hys-page-filter-field" key={column.filterKey}>
                         {column.label}
-                        {column.filterKey === 'status' ? (
-                            <select value={filters.status} onChange={(event) => handleFilterChange('status', event.target.value)}>
-                                <option value="">Tümü</option>
-                                <option value="Aktif">Aktif</option>
-                                <option value="Pasif">Pasif</option>
-                            </select>
-                        ) : (
-                            <input value={filters[column.filterKey]} placeholder={column.placeholder} onChange={(event) => handleFilterChange(column.filterKey, event.target.value)} />
-                        )}
+                        {column.filterKey === 'id'
+                            ? <input type="number" value={filters.id} placeholder={column.placeholder} onChange={(event) => handleFilterChange('id', event.target.value)} />
+                            : <ExistingDataSelect
+                                value={filters[column.filterKey]}
+                                options={getExistingDataOptions(warehouses, (warehouse) => {
+                                    const value = column.cell(warehouse);
+                                    return value === '-' ? '' : value;
+                                })}
+                                onChange={(value) => handleFilterChange(column.filterKey, value)}
+                            />}
                     </label>
                 ))}
             </PageFilterView>
@@ -634,6 +638,18 @@ function WarehousesPage({ shortcutMap, isShortcutModalOpen }) {
                         </h2>
 
                         <form ref={formRef} onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                            <ActiveCancelActions
+                                submitAction={<button type="submit" style={{ padding: '9px 22px', backgroundColor: '#2563eb', color: '#ffffff', border: 'none', borderRadius: '6px', fontWeight: '600', cursor: 'pointer' }}>Tamam ({shortcutMap.SAVE_RECORD})</button>}
+                                checked={formData.isActive}
+                                onChange={(isActive) => setFormData((current) => ({ ...current, isActive, isDefault: isActive ? current.isDefault : false }))}
+                                onCancel={() => setIsModalOpen(false)}
+                                cancelLabel={`İptal (${shortcutMap.CLOSE_MODAL})`}
+                            >
+                                <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '14px', cursor: formData.isActive ? 'pointer' : 'not-allowed' }}>
+                                    <input type="checkbox" checked={formData.isActive && formData.isDefault} disabled={!formData.isActive} onChange={(e) => setFormData({ ...formData, isDefault: e.target.checked })} />
+                                    Varsayılan Depo
+                                </label>
+                            </ActiveCancelActions>
                             <div>
                                 <label style={{ display: 'block', fontSize: '13px', fontWeight: '600', marginBottom: '4px', textAlign: 'left' }}>Depo Kodu *</label>
                                 <input type="text" autoFocus value={formData.code} onChange={(e) => setFormData({ ...formData, code: e.target.value })} required style={inputStyle} />
@@ -659,25 +675,7 @@ function WarehousesPage({ shortcutMap, isShortcutModalOpen }) {
                                 <label style={{ display: 'block', fontSize: '13px', fontWeight: '600', marginBottom: '4px', textAlign: 'left' }}>Dış Sistem Referans Kodu</label>
                                 <input type="text" value={formData.externalReferenceId} onChange={(e) => setFormData({ ...formData, externalReferenceId: e.target.value })} style={inputStyle} />
                             </div>
-                            <ActiveCancelActions
-                                checked={formData.isActive}
-                                onChange={(isActive) => setFormData((current) => ({ ...current, isActive, isDefault: isActive ? current.isDefault : false }))}
-                                onCancel={() => setIsModalOpen(false)}
-                                cancelLabel={`İptal (${shortcutMap.CLOSE_MODAL})`}
-                            >
-                                <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '14px', cursor: formData.isActive ? 'pointer' : 'not-allowed' }}>
-                                    <input type="checkbox" checked={formData.isActive && formData.isDefault} disabled={!formData.isActive} onChange={(e) => setFormData({ ...formData, isDefault: e.target.checked })} />
-                                    Varsayılan Depo
-                                </label>
-                            </ActiveCancelActions>
-
                             {editingId !== null && <EntityAttachments entityType="warehouses" entityId={editingId} permissionModule="warehouses" embedded onSaveRef={attachmentSaveRef} />}
-
-                            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '12px', borderTop: '1px solid #e2e8f0', paddingTop: '14px' }}>
-                                <button type="submit" style={{ padding: '9px 22px', backgroundColor: '#2563eb', color: '#ffffff', border: 'none', borderRadius: '6px', fontWeight: '600', cursor: 'pointer' }}>
-                                    Tamam ({shortcutMap.SAVE_RECORD})
-                                </button>
-                            </div>
                         </form>
                     </div>
                 </div>

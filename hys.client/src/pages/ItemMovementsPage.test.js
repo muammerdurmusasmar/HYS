@@ -19,7 +19,7 @@ test('material movement list uses a page filter view with movement and balance f
     assert.match(page, /Bitiş Tarihi/);
     assert.match(page, /Çıkış Ambarı/);
     assert.match(page, /Giriş Ambarı/);
-    assert.match(page, /Depo Transferi/);
+    assert.match(page, /getExistingDataOptions\(INVENTORY_OPERATION_TYPE_OPTIONS/);
     assert.match(page, /Hareket Türü/);
     assert.match(page, /Malzeme Hareket Detayı/);
     assert.match(page, /Vazgeç \(\{shortcutMap\.CLOSE_MODAL\}\)/);

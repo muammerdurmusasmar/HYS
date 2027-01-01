@@ -411,6 +411,10 @@ namespace HYS.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<int?>("ActivityId")
+                        .HasColumnType("int")
+                        .HasColumnName("FAALIYETID");
+
                     b.Property<string>("Address")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)")
@@ -521,6 +525,8 @@ namespace HYS.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ActivityId");
+
                     b.HasIndex("CategoryId");
 
                     b.HasIndex("Code")
@@ -533,6 +539,50 @@ namespace HYS.Migrations
                     b.HasIndex("TypeId");
 
                     b.ToTable("CurrentAccounts");
+                });
+
+            modelBuilder.Entity("HYS.Models.CurrentBankAccount", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AccountNumber")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<int>("BankDefinitionId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("BranchName")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("CurrencyCode")
+                        .HasMaxLength(3)
+                        .HasColumnType("nvarchar(3)");
+
+                    b.Property<int>("CurrentId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Iban")
+                        .HasMaxLength(34)
+                        .HasColumnType("nvarchar(34)");
+
+                    b.Property<bool>("IsDefault")
+                        .HasColumnType("bit");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BankDefinitionId");
+
+                    b.HasIndex("CurrentId")
+                        .IsUnique()
+                        .HasFilter("[IsDefault] = 1");
+
+                    b.ToTable("CurrentBankAccounts");
                 });
 
             modelBuilder.Entity("HYS.Models.CurrentDefinition", b =>
@@ -2591,6 +2641,11 @@ namespace HYS.Migrations
 
             modelBuilder.Entity("HYS.Models.CurrentAccount", b =>
                 {
+                    b.HasOne("HYS.Models.CurrentDefinition", "Activity")
+                        .WithMany()
+                        .HasForeignKey("ActivityId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("HYS.Models.CurrentDefinition", "Category")
                         .WithMany()
                         .HasForeignKey("CategoryId")
@@ -2611,6 +2666,8 @@ namespace HYS.Migrations
                         .HasForeignKey("TypeId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.Navigation("Activity");
+
                     b.Navigation("Category");
 
                     b.Navigation("PaymentMethod");
@@ -2618,6 +2675,25 @@ namespace HYS.Migrations
                     b.Navigation("PaymentTerm");
 
                     b.Navigation("Type");
+                });
+
+            modelBuilder.Entity("HYS.Models.CurrentBankAccount", b =>
+                {
+                    b.HasOne("HYS.Models.FinanceDefinition", "BankDefinition")
+                        .WithMany()
+                        .HasForeignKey("BankDefinitionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HYS.Models.CurrentAccount", "Current")
+                        .WithMany("BankAccounts")
+                        .HasForeignKey("CurrentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("BankDefinition");
+
+                    b.Navigation("Current");
                 });
 
             modelBuilder.Entity("HYS.Models.FinanceDefinition", b =>
@@ -3087,6 +3163,11 @@ namespace HYS.Migrations
                     b.Navigation("Permissions");
 
                     b.Navigation("Roles");
+                });
+
+            modelBuilder.Entity("HYS.Models.CurrentAccount", b =>
+                {
+                    b.Navigation("BankAccounts");
                 });
 
             modelBuilder.Entity("HYS.Models.FinanceMovement", b =>

@@ -162,8 +162,8 @@ test('active status is consistently labeled Aktif across definition screens', as
     }
 
     const externalConnections = await readFile(new URL('../pages/ExternalConnectionsPage.jsx', import.meta.url), 'utf8');
-    assert.match(externalConnections, /className="hys-page-filter-field">Aktif<select/);
-    assert.match(externalConnections, /<ActiveCancelActions checked=\{form\.isActive\}/);
+    assert.match(externalConnections, /className="hys-page-filter-field">Aktif<ExistingDataSelect/);
+    assert.match(externalConnections, /<ActiveCancelActions[\s\S]*submitAction=[\s\S]*checked=\{form\.isActive\}/);
 });
 
 test('global navigation menus stay above full-page editors', async () => {
@@ -200,9 +200,9 @@ test('column visibility menu allows hiding the final visible column', async () =
     assert.match(menu, /onClick=\{\(\) => setHiddenColumns\(\(current\) => current\.filter\(\(key\) => key !== column\.key\)\)\}/);
 });
 
-test('edit forms place cancel before active controls through the shared component', async () => {
+test('edit forms place submit, cancel, and active controls in a shared top row', async () => {
     const actions = await readFile(new URL('./ActiveCancelActions.jsx', import.meta.url), 'utf8');
-    assert.match(actions, /ActionButton action="cancel"[\s\S]*<label[\s\S]*<input type="checkbox"/);
+    assert.match(actions, /\{submitAction\}[\s\S]*ActionButton action="cancel"[\s\S]*<label[\s\S]*<input type="checkbox"/);
 
     const pages = [
         'CurrentDefinitionsPage.jsx',
@@ -230,7 +230,12 @@ test('edit forms place cancel before active controls through the shared componen
     for (const name of pages) {
         const page = await readFile(new URL(`../pages/${name}`, import.meta.url), 'utf8');
         assert.match(page, /ActiveCancelActions/, `${name} must use the shared cancel/active row`);
+        assert.match(page, /submitAction=/, `${name} must place its submit action in the shared top row`);
     }
+
+    const items = await readFile(new URL('../pages/ItemsPage.jsx', import.meta.url), 'utf8');
+    assert.ok(items.indexOf('submitAction={<button') < items.indexOf('Malzeme Kodu *'));
+    assert.match(items, /submitAction=\{<button[^>]*>[\s\S]*?Tamam \(/);
 });
 
 test('main-list icon sizes are configurable per page in centimeters', async () => {

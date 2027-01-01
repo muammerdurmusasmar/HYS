@@ -15,6 +15,8 @@ import ActionButton from '../components/ActionButton';
 import ActiveCancelActions from '../components/ActiveCancelActions';
 import PageFilterView from '../components/PageFilterView';
 import PageViewTabs from '../components/PageViewTabs';
+import ExistingDataSelect from '../components/ExistingDataSelect';
+import { getExistingDataOptions } from '../components/existingDataOptions';
 
 const API_URL = 'https://localhost:7027/api/current-definitions';
 const kinds = [
@@ -22,6 +24,7 @@ const kinds = [
     { key: 'category', label: 'Cari Kategori' },
     { key: 'payment-method', label: 'Ödeme Şekli' },
     { key: 'payment-term', label: 'Ödeme Vadeleri' },
+    { key: 'activity', label: 'Faaliyet Listesi' },
 ];
 const columns = [
     { key: 'id', label: 'ID', value: (row) => row.id },
@@ -87,7 +90,7 @@ function CurrentDefinitionsPage({ kind: fixedKind }) {
         const needle = filter.trim().toLocaleLowerCase('tr-TR');
         return definitions.filter((definition) => definition.kind === activeKind && (!needle || [
             definition.code, definition.name, definition.isActive ? 'aktif' : 'pasif',
-        ].some((value) => String(value).toLocaleLowerCase('tr-TR').includes(needle))));
+        ].some((value) => String(value).toLocaleLowerCase('tr-TR') === needle)));
     }, [activeKind, definitions, filter]);
     const sortedRows = useMemo(() => sortRows(filteredRows, sortConfig, (row, key) => {
         const column = columns.find((item) => item.key === key);
@@ -188,7 +191,14 @@ function CurrentDefinitionsPage({ kind: fixedKind }) {
                 )}
                 <label className="hys-page-filter-field">
                     Kod, tanım veya durum
-                    <input type="search" value={filter} onChange={(event) => { setFilter(event.target.value); setPage(1); }} />
+                    <ExistingDataSelect
+                        value={filter}
+                        options={getExistingDataOptions(
+                            definitions.filter((definition) => definition.kind === activeKind),
+                            (definition) => [definition.code, definition.name, definition.isActive ? 'aktif' : 'pasif'],
+                        )}
+                        onChange={(value) => { setFilter(value); setPage(1); }}
+                    />
                 </label>
             </PageFilterView>
         );
@@ -257,23 +267,21 @@ function CurrentDefinitionsPage({ kind: fixedKind }) {
                 <div className="hys-full-page-editor" role="presentation">
                     <form onSubmit={save} style={{ width: 'min(480px, 96vw)', padding: '22px', borderRadius: '10px', background: '#fff', boxShadow: '0 12px 40px #0003' }}>
                         <h2 style={{ margin: '0 0 16px', fontSize: '18px' }}>{editingId ? `${activeKindLabel} Tanımını Düzenle` : `Yeni ${activeKindLabel}`}</h2>
-                        <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#334155' }}>Kod *
-                            <input required maxLength={40} value={form.code} onChange={(event) => setForm((current) => ({ ...current, code: event.target.value }))} style={inputStyle} />
-                        </label>
-                        <label style={{ display: 'block', marginTop: '12px', fontSize: '13px', fontWeight: 600, color: '#334155' }}>Tanım *
-                            <input required maxLength={150} value={form.name} onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))} style={inputStyle} />
-                        </label>
                         <ActiveCancelActions
+                            submitAction={<button type="submit" style={{ padding: '8px 16px', border: 0, borderRadius: '6px', background: '#2563eb', color: '#fff', fontWeight: 600 }}>Kaydet</button>}
                             checked={!!form.isActive}
                             onChange={(isActive) => setForm((current) => ({ ...current, isActive, isDefault: isActive ? current.isDefault : false }))}
                             onCancel={() => setModalOpen(false)}
                         >
                             <label style={{ display: 'flex', alignItems: 'center', gap: '8px' }}><input type="checkbox" checked={!!form.isActive && !!form.isDefault} disabled={!form.isActive} onChange={(event) => setForm((current) => ({ ...current, isDefault: event.target.checked }))} /> Varsayılan</label>
                         </ActiveCancelActions>
+                        <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#334155' }}>Kod *
+                            <input required maxLength={40} value={form.code} onChange={(event) => setForm((current) => ({ ...current, code: event.target.value }))} style={inputStyle} />
+                        </label>
+                        <label style={{ display: 'block', marginTop: '12px', fontSize: '13px', fontWeight: 600, color: '#334155' }}>Tanım *
+                            <input required maxLength={150} value={form.name} onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))} style={inputStyle} />
+                        </label>
                         {error && <div role="alert" style={{ marginBottom: '12px', color: '#b91c1c' }}>{error}</div>}
-                        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', borderTop: '1px solid #e2e8f0', paddingTop: '14px' }}>
-                            <button type="submit" style={{ padding: '8px 16px', border: 0, borderRadius: '6px', background: '#2563eb', color: '#fff', fontWeight: 600 }}>Kaydet</button>
-                        </div>
                     </form>
                 </div>
             )}

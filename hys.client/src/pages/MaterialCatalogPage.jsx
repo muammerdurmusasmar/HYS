@@ -10,7 +10,9 @@ import GroupedTableRows from '../components/GroupedTableRows';
 import ListToolbarCount from '../components/ListToolbarCount';
 import PageFilterView from '../components/PageFilterView';
 import PageViewTabs from '../components/PageViewTabs';
+import ExistingDataSelect from '../components/ExistingDataSelect';
 import PaginationBar, { SortableTh } from '../components/PaginationBar';
+import { getExistingDataOptions } from '../components/existingDataOptions';
 import useColumnLayout from '../hooks/useColumnLayout';
 import useTableGrouping from '../hooks/useTableGrouping';
 import useTablePreferences from '../hooks/useTablePreferences';
@@ -312,7 +314,7 @@ export default function MaterialCatalogPage({ screenId }) {
     const filteredRows = useMemo(() => rows.filter((row) => {
         const matchesSearch = !filters.search.trim() || columns.some((column) =>
             String(column.value(row) ?? '').toLocaleLowerCase('tr-TR')
-                .includes(filters.search.trim().toLocaleLowerCase('tr-TR'))
+                === filters.search.trim().toLocaleLowerCase('tr-TR')
         );
         const matchesStatus = !filters.status ||
             (filters.status === 'active' ? row.isActive : !row.isActive);
@@ -362,15 +364,22 @@ export default function MaterialCatalogPage({ screenId }) {
             <PageFilterView title={config.title} onApply={() => setIsFilterView(false)} onClear={clearFilters}>
                 <label className="hys-page-filter-field">
                     Arama
-                    <input type="search" value={filters.search} onChange={(event) => setFilter('search', event.target.value)} />
+                    <ExistingDataSelect
+                        value={filters.search}
+                        options={getExistingDataOptions(rows, (row) => columns
+                            .filter((column) => !/date|time/i.test(column.key))
+                            .map((column) => column.value(row))
+                            .filter((value) => typeof value === 'string' || typeof value === 'boolean'))}
+                        onChange={(value) => setFilter('search', value)}
+                    />
                 </label>
                 <label className="hys-page-filter-field" title="status">
                     Aktif
-                    <select value={filters.status} onChange={(event) => setFilter('status', event.target.value)}>
-                        <option value="">Tümü</option>
-                        <option value="active">Aktif</option>
-                        <option value="inactive">Pasif</option>
-                    </select>
+                    <ExistingDataSelect
+                        value={filters.status}
+                        options={getExistingDataOptions(rows, (row) => row.isActive ? 'active' : 'inactive', (row) => row.isActive ? 'Aktif' : 'Pasif')}
+                        onChange={(value) => setFilter('status', value)}
+                    />
                 </label>
             </PageFilterView>
         );
@@ -478,6 +487,20 @@ export default function MaterialCatalogPage({ screenId }) {
                 <div className="hys-full-page-editor" role="presentation">
                     <form ref={formRef} onSubmit={save} style={{ width: 'min(560px, 96vw)', maxHeight: '92vh', overflowY: 'auto', padding: 24, borderRadius: 12, background: '#fff', color: '#1e293b', boxShadow: '0 12px 32px rgba(0,0,0,.2)' }}>
                         <h2 style={{ margin: '0 0 18px', paddingBottom: 12, borderBottom: '1px solid #e2e8f0' }}>{editingId === null ? `Yeni ${config.title}` : `${config.title} düzenle`}</h2>
+                        {hasActiveCheckbox ? (
+                            <ActiveCancelActions
+                                submitAction={<ActionButton action="save" variant="secondary" type="submit">Kaydet</ActionButton>}
+                                checked={Boolean(form.isActive)}
+                                onChange={(isActive) => setForm((current) => ({ ...current, isActive }))}
+                                onCancel={() => setIsEditorOpen(false)}
+                                cancelLabel="Vazgeç"
+                            />
+                        ) : (
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '14px 0' }}>
+                                <ActionButton action="save" variant="secondary" type="submit">Kaydet</ActionButton>
+                                <ActionButton action="cancel" variant="secondary" onClick={() => setIsEditorOpen(false)}>Vazgeç</ActionButton>
+                            </div>
+                        )}
                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))', gap: 14 }}>
                             <label style={{ display: 'grid', gap: 6, fontSize: 13, fontWeight: 600 }}>
                                 ID
@@ -534,19 +557,7 @@ export default function MaterialCatalogPage({ screenId }) {
                                 {field.label}
                             </label>
                         ))}
-                        {hasActiveCheckbox && (
-                            <ActiveCancelActions
-                                checked={Boolean(form.isActive)}
-                                onChange={(isActive) => setForm((current) => ({ ...current, isActive }))}
-                                onCancel={() => setIsEditorOpen(false)}
-                                cancelLabel="Vazgeç"
-                            />
-                        )}
                         {error && <div role="alert" style={{ marginTop: 12, padding: 10 }}>{error}</div>}
-                        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 20, paddingTop: 14, borderTop: '1px solid #e2e8f0' }}>
-                            {!hasActiveCheckbox && <ActionButton action="cancel" variant="secondary" onClick={() => setIsEditorOpen(false)}>Vazgeç</ActionButton>}
-                            <ActionButton action="save" variant="secondary" type="submit">Kaydet</ActionButton>
-                        </div>
                     </form>
                 </div>
             )}

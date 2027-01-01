@@ -250,6 +250,12 @@ function PersonnelPage() {
                 <div className="hys-full-page-editor">
                     <form onSubmit={save} style={{ width: 'min(900px, 96vw)', maxHeight: '94vh', overflowY: 'auto', padding: '24px', background: '#fff', color: '#1e293b', borderRadius: '12px', boxShadow: '0 12px 32px rgba(0,0,0,.2)' }}>
                         <h2 style={{ margin: '0 0 16px', fontSize: '18px' }}>{editingId ? 'Personel Düzenle' : 'Yeni Personel'}</h2>
+                        <ActiveCancelActions
+                            submitAction={<button type="submit" style={{ padding: '9px 18px', background: '#2563eb', color: '#fff', border: 0, borderRadius: '6px', fontWeight: 600 }}>Kaydet</button>}
+                            checked={formData.isActive}
+                            onChange={(isActive) => updateForm('isActive', isActive)}
+                            onCancel={() => setIsEditorOpen(false)}
+                        />
                         <div style={gridStyle}>
                             {input('Personel Adı *', 'name', 'text', { required: true, maxLength: 150 })}
                             {(canReadIdentity || canUpdateIdentity) && input('PDKS No', 'pdksNumber', 'text', { maxLength: 40 })}
@@ -273,11 +279,7 @@ function PersonnelPage() {
                             {(canReadCompensation || canUpdateCompensation) && input('Net Aylık Ücret', 'netMonthlySalary', 'number', { min: 0, step: '0.01' })}
                             {(canReadCompensation || canUpdateCompensation) && input('Net Günlük Ücret', 'netDailyPay', 'number', { min: 0, step: '0.01' })}
                         </div>
-                        <ActiveCancelActions checked={formData.isActive} onChange={(isActive) => updateForm('isActive', isActive)} onCancel={() => setIsEditorOpen(false)} />
                         {editingId && <EntityAttachments entityType="personnel" entityId={editingId} permissionModule="personnel" embedded onSaveRef={attachmentSaveRef} />}
-                        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '18px' }}>
-                            <button type="submit" style={{ padding: '9px 18px', background: '#2563eb', color: '#fff', border: 0, borderRadius: '6px', fontWeight: 600 }}>Kaydet</button>
-                        </div>
                     </form>
                 </div>
             )}
