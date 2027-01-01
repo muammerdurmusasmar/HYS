@@ -12,13 +12,20 @@ test('work-order details expose materials, services, and personnel', () => {
 
 test('work-order editor puts main data before materials, services, and personnel tabs', () => {
     const source = fs.readFileSync(new URL('./WorkOrdersPage.jsx', import.meta.url), 'utf8');
-    const tabList = source.slice(source.indexOf('aria-label="İş emri detayları"'));
-    const tabPositions = ['Ana Veriler', 'Malzemeler', 'Hizmetler', 'Personel']
-        .map((label) => tabList.indexOf(`>${label}</button>`));
+    const tabList = source.slice(source.indexOf('aria-label="İş emri düzenleme sekmeleri"'));
+    const tabPositions = [
+        "['main', 'Ana Veriler']",
+        "['materials', 'Malzemeler']",
+        "['services', 'Hizmetler']",
+        "['personnel', 'Personel']",
+    ].map((tab) => tabList.indexOf(tab));
 
     assert.ok(tabPositions.every((position) => position >= 0));
     assert.deepEqual(tabPositions, [...tabPositions].sort((left, right) => left - right));
+    assert.match(source, /detailTab === 'services' \? \(/);
+    assert.match(source, /id=\{`work-order-editor-panel-\$\{detailTab\}`\}/);
     assert.doesNotMatch(source, /Yeni iş emirlerinde stok düşümü/);
+    assert.doesNotMatch(source, /window\.print\(\)|action="print"/);
 
     const permissionCatalog = fs.readFileSync(new URL('../../../HYS/PermissionCatalog.cs', import.meta.url), 'utf8');
     assert.match(permissionCatalog, /work-orders\.material-issue-policy\.manage/);
