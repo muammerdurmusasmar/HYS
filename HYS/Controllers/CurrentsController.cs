@@ -49,6 +49,7 @@ public sealed class CurrentsController(AppDbContext db) : ControllerBase
         var current = new CurrentAccount();
         Apply(current, request);
         await SetPaymentNamesAsync(current, request, cancellationToken);
+        await SetCountryNameAsync(current, request, cancellationToken);
         current.CreatedAtUtc = DateTime.UtcNow;
         db.CurrentAccounts.Add(current);
         await db.SaveChangesAsync(cancellationToken);
@@ -74,6 +75,7 @@ public sealed class CurrentsController(AppDbContext db) : ControllerBase
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         Apply(current, request);
         await SetPaymentNamesAsync(current, request, cancellationToken);
+        await SetCountryNameAsync(current, request, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
         await SaveBankAccountsAsync(id, request.BankAccounts, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
@@ -104,7 +106,7 @@ public sealed class CurrentsController(AppDbContext db) : ControllerBase
         if (code.Length > 40) return "Cari kodu en fazla 40 karakter olabilir.";
         if (string.IsNullOrWhiteSpace(name)) return "Cari adı zorunludur.";
         if (name.Length > 150) return "Cari adı en fazla 150 karakter olabilir.";
-        if (request.CountryId is <= 0) return "ÜlkeID sıfırdan büyük olmalıdır.";
+        if (request.CountryId is <= 0) return "Ülke seçimi geçersiz.";
         if (!string.IsNullOrWhiteSpace(request.Email) &&
             !System.Net.Mail.MailAddress.TryCreate(request.Email.Trim(), out _))
             return "E-posta adresi geçerli değil.";
@@ -126,6 +128,19 @@ public sealed class CurrentsController(AppDbContext db) : ControllerBase
             return "Seçilen ödeme şekli bulunamadı veya kullanım dışı.";
         if (!await IsActiveDefinitionAsync(request.PaymentTermId, "payment-term", cancellationToken))
             return "Seçilen ödeme vadesi bulunamadı veya kullanım dışı.";
+        if (request.CountryId is not null &&
+            !await IsCountryDefinitionOrExistingAsync(request.CountryId.Value, excludedId, cancellationToken))
+            return "Seçilen ülke bulunamadı veya kullanım dışı.";
+        if (request.CountryId is null &&
+            !string.IsNullOrWhiteSpace(request.Country) &&
+            (excludedId is null || !await db.CurrentAccounts.AnyAsync(
+                current => current.Id == excludedId && current.Country == request.Country.Trim(),
+                cancellationToken)))
+            return "Ülke tanımlardan seçilmelidir.";
+        if (!await IsLocationDefinitionOrExistingAsync(request.City, "city", excludedId, cancellationToken))
+            return "Seçilen şehir tanımlar arasında bulunamadı.";
+        if (!await IsLocationDefinitionOrExistingAsync(request.District, "district", excludedId, cancellationToken))
+            return "Seçilen ilçe tanımlar arasında bulunamadı.";
 
         var bankAccountError = await ValidateBankAccountsAsync(request.BankAccounts, excludedId, cancellationToken);
         if (bankAccountError is not null) return bankAccountError;
@@ -254,6 +269,49 @@ public sealed class CurrentsController(AppDbContext db) : ControllerBase
             definition => definition.Id == id && definition.Kind == kind && definition.IsActive,
             cancellationToken);
 
+    private async Task<bool> IsCountryDefinitionOrExistingAsync(
+        int id,
+        int? excludedId,
+        CancellationToken cancellationToken)
+    {
+        if (await db.FinanceDefinitions.AnyAsync(
+                definition => definition.Id == id &&
+                              definition.Kind == FinanceDefinitionKinds.Country &&
+                              definition.IsActive,
+                cancellationToken))
+            return true;
+
+        return excludedId is not null && await db.CurrentAccounts.AnyAsync(
+            current => current.Id == excludedId && current.CountryId == id,
+            cancellationToken);
+    }
+
+    private async Task<bool> IsLocationDefinitionOrExistingAsync(
+        string? value,
+        string kind,
+        int? excludedId,
+        CancellationToken cancellationToken)
+    {
+        var name = Clean(value);
+        if (name is null) return true;
+        if (await db.CurrentDefinitions.AnyAsync(
+                definition => definition.Kind == kind && definition.Name == name && definition.IsActive,
+                cancellationToken))
+            return true;
+        if (excludedId is null) return false;
+
+        return kind switch
+        {
+            "city" => await db.CurrentAccounts.AnyAsync(
+                current => current.Id == excludedId && current.City == name,
+                cancellationToken),
+            "district" => await db.CurrentAccounts.AnyAsync(
+                current => current.Id == excludedId && current.District == name,
+                cancellationToken),
+            _ => false,
+        };
+    }
+
     private static void Apply(CurrentAccount current, SaveCurrentAccountRequest request)
     {
         current.Code = request.Code!.Trim();
@@ -275,8 +333,23 @@ public sealed class CurrentsController(AppDbContext db) : ControllerBase
         current.City = Clean(request.City);
         current.District = Clean(request.District);
         current.ResponsibleName = Clean(request.ResponsibleName);
-        current.Section = Clean(request.Section);
         current.IsActive = request.IsActive;
+    }
+
+    private async Task SetCountryNameAsync(
+        CurrentAccount current,
+        SaveCurrentAccountRequest request,
+        CancellationToken cancellationToken)
+    {
+        current.Country = request.CountryId is null
+            ? Clean(request.Country)
+            : await db.FinanceDefinitions
+                .AsNoTracking()
+                .Where(definition =>
+                    definition.Id == request.CountryId &&
+                    definition.Kind == FinanceDefinitionKinds.Country)
+                .Select(definition => definition.Name)
+                .SingleOrDefaultAsync(cancellationToken) ?? Clean(request.Country);
     }
 
     private async Task SetPaymentNamesAsync(
@@ -331,7 +404,6 @@ public sealed class CurrentsController(AppDbContext db) : ControllerBase
             current.City,
             current.District,
             current.ResponsibleName,
-            current.Section,
             current.IsActive,
             current.CreatedAtUtc,
             BankAccounts: current.BankAccounts
@@ -387,8 +459,6 @@ public sealed record SaveCurrentAccountRequest(
     string? District,
     [property: MaxLength(150)]
     string? ResponsibleName,
-    [property: MaxLength(100)]
-    string? Section,
     bool IsActive,
     int? ActivityId = null,
     IReadOnlyCollection<SaveCurrentBankAccountRequest>? BankAccounts = null);
@@ -446,7 +516,6 @@ public sealed record CurrentAccountDto(
     string? City,
     string? District,
     string? ResponsibleName,
-    string? Section,
     bool IsActive,
     DateTime CreatedAtUtc,
     string? DefaultImageDataUrl = null,

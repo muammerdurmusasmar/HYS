@@ -38,6 +38,7 @@ test('definition screens expose the shared Excel template and upload workflow', 
     assert.match(await readFile(new URL('../pages/WorkOrderDefinitionsPage.jsx', import.meta.url), 'utf8'), /screenId=\{definitionScreenId\}/);
 
     assert.match(component, /Şablon indir/);
+    assert.match(component, /Tanım Türü \(type\/category\/payment-method\/payment-term\/activity\/city\/district\)/);
     assert.match(component, /Excel'e aktar/);
     assert.match(component, /Excel yükle/);
     assert.match(component, /field\.required/);

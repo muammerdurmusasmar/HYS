@@ -124,14 +124,17 @@ test('Finance and Sistem remain registered with their submenu entries', () => {
         'Ödeme Şekli',
         'Ödeme Vadeleri',
         'Faaliyet Listesi',
+        'Şehir Listesi',
+        'İlçe Listesi',
     ]);
-    assert.deepEqual(currentDefinitions.screens.map((screen) => screen.kind), ['type', 'category', 'payment-method', 'payment-term', 'activity']);
+    assert.deepEqual(currentDefinitions.screens.map((screen) => screen.kind), ['type', 'category', 'payment-method', 'payment-term', 'activity', 'city', 'district']);
     assert.deepEqual(
         CURRENT_DEFINITION_SCREENS.map((screen) => getMenuScreens().find((item) => item.id === screen.id)?.label),
         currentDefinitions.screens.map((screen) => screen.label)
     );
     assert.deepEqual(financeLists.screens.map((screen) => screen.label), [
         'Banka Listesi',
+        'Ülke Listesi',
         'Kart Listesi',
         'Döviz Cinsi',
         'Evrak Tipi',

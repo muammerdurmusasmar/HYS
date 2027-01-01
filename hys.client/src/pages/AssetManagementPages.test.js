@@ -62,7 +62,6 @@ test('Current cards expose the requested fields and submit country IDs as number
         'Mail Adresi',
         'İlçe',
         'Şehir',
-        'ÜlkeID',
         'Ülke',
         'Ödeme Şekli',
         'Ödeme Vadesi',
@@ -71,11 +70,14 @@ test('Current cards expose the requested fields and submit country IDs as number
         'Vergi Dairesi',
         'Adres',
         'Yetki Tip',
-        'Kısım',
     ]) {
         assert.ok(source.includes(label), `${label} should be available on current cards`);
     }
     assert.match(source, /countryId: form\.countryId \? Number\(form\.countryId\) : null/);
+    assert.match(source, /setNameSelect\('district', 'İlçe', 'district'\)/);
+    assert.match(source, /setNameSelect\('city', 'Şehir', 'city'\)/);
+    assert.match(source, /financeDefinitions\.find\(\(definition\) =>/);
+    assert.doesNotMatch(source, /ÜlkeID|setInput\('section'/);
 });
 
 test('Fixed asset cards expose the requested legacy fields and ID/name pairs', () => {

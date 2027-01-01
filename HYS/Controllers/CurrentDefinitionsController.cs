@@ -16,6 +16,8 @@ public sealed class CurrentDefinitionsController(AppDbContext db) : ControllerBa
         "payment-method",
         "payment-term",
         "activity",
+        "city",
+        "district",
     };
 
     [HttpGet]
@@ -102,6 +104,8 @@ public sealed class CurrentDefinitionsController(AppDbContext db) : ControllerBa
         if (code.Length > 40) return (null, null, null, "Kod en fazla 40 karakter olabilir.");
         if (string.IsNullOrWhiteSpace(name)) return (null, null, null, "Tanım adı zorunludur.");
         if (name.Length > 150) return (null, null, null, "Tanım adı en fazla 150 karakter olabilir.");
+        if ((kind is "city" or "district") && name.Length > 100)
+            return (null, null, null, "Şehir ve ilçe adları en fazla 100 karakter olabilir.");
         return (kind, code, name, null);
     }
 }

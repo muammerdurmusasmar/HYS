@@ -96,18 +96,42 @@ public sealed class CurrentBankAccountTests
             """);
         db.FinanceDefinitions.AddRange(
             new FinanceDefinition { Id = 1, Kind = FinanceDefinitionKinds.Bank, Code = "B01", Name = "Banka 1", IsActive = true },
-            new FinanceDefinition { Id = 2, Kind = FinanceDefinitionKinds.Bank, Code = "B02", Name = "Banka 2", IsActive = true });
+            new FinanceDefinition { Id = 2, Kind = FinanceDefinitionKinds.Bank, Code = "B02", Name = "Banka 2", IsActive = true },
+            new FinanceDefinition { Id = 3, Kind = FinanceDefinitionKinds.Country, Code = "TR", Name = "Türkiye", IsActive = true });
         await db.SaveChangesAsync();
+
+        var currentDefinitionsController = new CurrentDefinitionsController(db);
+        Assert.IsInstanceOfType(
+            (await currentDefinitionsController.Create(
+                new SaveCurrentDefinitionRequest("city", "C01", "Ankara", true),
+                CancellationToken.None)).Result,
+            typeof(CreatedAtActionResult));
+        Assert.IsInstanceOfType(
+            (await currentDefinitionsController.Create(
+                new SaveCurrentDefinitionRequest("district", "D01", "Çankaya", true),
+                CancellationToken.None)).Result,
+            typeof(CreatedAtActionResult));
 
         var controller = new CurrentsController(db);
         var createdResult = await controller.Create(
             CreateRequest([
                 new SaveCurrentBankAccountRequest(null, 1, "Merkez", "HESAP-1", "TR000000000000000000000000", "TRY", true),
-            ]),
+            ], countryId: 3, city: "Ankara", district: "Çankaya"),
             CancellationToken.None);
 
         Assert.IsInstanceOfType(createdResult.Result, typeof(CreatedAtActionResult));
         var created = (CurrentAccountDto)((CreatedAtActionResult)createdResult.Result!).Value!;
+        Assert.AreEqual("Türkiye", created.Country);
+        Assert.AreEqual("Ankara", created.City);
+        Assert.AreEqual("Çankaya", created.District);
+        Assert.IsNull(typeof(CurrentAccountDto).GetProperty("Section"));
+
+        var invalidLocationUpdate = await controller.Update(
+            created.Id,
+            CreateRequest([], countryId: 3, city: "Tanımsız şehir", district: "Çankaya"),
+            CancellationToken.None);
+        Assert.IsInstanceOfType(invalidLocationUpdate.Result, typeof(BadRequestObjectResult));
+
         var firstAccount = created.BankAccounts!.Single();
         var updateResult = await controller.Update(
             created.Id,
@@ -140,7 +164,10 @@ public sealed class CurrentBankAccountTests
     }
 
     private static SaveCurrentAccountRequest CreateRequest(
-        IReadOnlyCollection<SaveCurrentBankAccountRequest> bankAccounts) =>
+        IReadOnlyCollection<SaveCurrentBankAccountRequest> bankAccounts,
+        int? countryId = null,
+        string? city = null,
+        string? district = null) =>
         new(
             Code: "CUR-001",
             Name: "Örnek Cari",
@@ -155,12 +182,11 @@ public sealed class CurrentBankAccountTests
             FaxNumber: null,
             Email: null,
             Address: null,
-            Country: null,
-            CountryId: null,
-            City: null,
-            District: null,
+            Country: countryId is null ? null : "Eski ülke adı",
+            CountryId: countryId,
+            City: city,
+            District: district,
             ResponsibleName: null,
-            Section: null,
             IsActive: true,
             BankAccounts: bankAccounts);
 }

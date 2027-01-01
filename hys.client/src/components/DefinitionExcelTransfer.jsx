@@ -98,7 +98,7 @@ const CONFIGS = {
         permission: 'currents.create',
         title: 'Cari tanımları',
         endpoint: `${API_ROOT}/current-definitions`,
-        fields: fields(['kind', 'Tanım Türü (type/category/payment-method/payment-term/activity)', true], ['code', 'Kod', true], ['name', 'Tanım Adı', true], ['isActive', 'Aktif (Evet/Hayır)', false, 'boolean', true]),
+        fields: fields(['kind', 'Tanım Türü (type/category/payment-method/payment-term/activity/city/district)', true], ['code', 'Kod', true], ['name', 'Tanım Adı', true], ['isActive', 'Aktif (Evet/Hayır)', false, 'boolean', true]),
     },
     'finance-status-definitions': {
         permission: 'finance.create',
@@ -395,14 +395,14 @@ async function importDefinitionRows(screenId, config, rows) {
             (row) => ({ code: row.code, name: row.name, isActive: row.isActive }));
     }
     if (screenId === 'current-definitions') {
-        const validKinds = new Set(['type', 'category', 'payment-method', 'payment-term']);
+        const validKinds = new Set(['type', 'category', 'payment-method', 'payment-term', 'activity', 'city', 'district']);
         const invalidRows = rows.filter((row) => !validKinds.has(keyOf(row.kind)));
         const usableRows = rows.filter((row) => validKinds.has(keyOf(row.kind)));
         const result = await importSimpleRows(config, usableRows,
             (list) => list,
             (row) => `${keyOf(row.kind)}|${keyOf(row.code)}`,
             (row) => ({ kind: keyOf(row.kind), code: row.code, name: row.name, isActive: row.isActive }));
-        result.errors.push(...invalidRows.map((row) => `Satır ${row.__rowNumber}: Tanım türü type, category, payment-method veya payment-term olmalıdır.`));
+        result.errors.push(...invalidRows.map((row) => `Satır ${row.__rowNumber}: Cari tanım türü geçersiz.`));
         return result;
     }
     if (screenId === 'finance-status-definitions') {

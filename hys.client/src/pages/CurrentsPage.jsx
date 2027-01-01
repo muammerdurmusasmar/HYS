@@ -42,7 +42,6 @@ const fields = [
     { key: 'email', label: 'Mail Adresi', value: (row) => row.email || '-' },
     { key: 'district', label: 'İlçe', value: (row) => row.district || '-' },
     { key: 'city', label: 'Şehir', value: (row) => row.city || '-' },
-    { key: 'countryId', label: 'ÜlkeID', value: (row) => row.countryId ?? '-' },
     { key: 'country', label: 'Ülke', value: (row) => row.country || '-' },
     { key: 'paymentMethodId', label: 'Ödeme Şekli Kodu', value: (row) => row.paymentMethodId ?? '-' },
     { key: 'paymentMethodName', label: 'Ödeme Şekli', value: (row) => row.paymentMethodName || row.paymentMethod?.name || '-' },
@@ -53,21 +52,20 @@ const fields = [
     { key: 'taxOffice', label: 'Vergi Dairesi', value: (row) => row.taxOffice || '-' },
     { key: 'address', label: 'Adres', value: (row) => row.address || '-' },
     { key: 'categoryName', label: 'Yetki Tip', value: (row) => row.category?.name || '-' },
-    { key: 'section', label: 'Kısım', value: (row) => row.section || '-' },
     { key: 'isActive', label: 'Aktif', value: (row) => row.isActive ? 'Aktif' : 'Pasif' },
 ];
 const FIELD_KEYS = fields.map((field) => field.key);
 const DEFAULT_WIDTHS = {
     id: 80, image: 54, code: 130, name: 200, typeName: 130, activityName: 150, defaultBank: 190, phone1: 130, phone2: 130,
-    faxNumber: 110, email: 180, district: 120, city: 120, countryId: 90, country: 120,
+    faxNumber: 110, email: 180, district: 120, city: 120, country: 120,
     paymentMethodId: 150, paymentMethodName: 150, paymentTermId: 150, paymentTermName: 150,
     responsibleName: 140, taxNumber: 130, taxOffice: 150, address: 220, categoryName: 140,
-    section: 110, isActive: 100,
+    isActive: 100,
 };
 const emptyForm = {
     code: '', name: '', typeId: '', categoryId: '', activityId: '', paymentMethodId: '', paymentTermId: '',
     taxNumber: '', taxOffice: '', phone1: '', phone2: '', faxNumber: '', email: '',
-    address: '', countryId: '', country: '', city: '', district: '', responsibleName: '', section: '', isActive: true,
+    address: '', countryId: '', country: '', city: '', district: '', responsibleName: '', isActive: true,
 };
 const inputStyle = {
     display: 'block', width: '100%', boxSizing: 'border-box', marginTop: '5px', padding: '8px',
@@ -214,6 +212,7 @@ function CurrentsPage({ shortcutMap = { NEW_RECORD: 'Ctrl+N', EDIT_RECORD: 'Ctrl
             activityId: current.activityId ? String(current.activityId) : '',
             paymentMethodId: current.paymentMethodId ? String(current.paymentMethodId) : '',
             paymentTermId: current.paymentTermId ? String(current.paymentTermId) : '',
+            countryId: current.countryId ? String(current.countryId) : '',
         });
         setModalOpen(true);
     };
@@ -250,6 +249,9 @@ function CurrentsPage({ shortcutMap = { NEW_RECORD: 'Ctrl+N', EDIT_RECORD: 'Ctrl
             paymentMethodId: form.paymentMethodId ? Number(form.paymentMethodId) : null,
             paymentTermId: form.paymentTermId ? Number(form.paymentTermId) : null,
             countryId: form.countryId ? Number(form.countryId) : null,
+            country: financeDefinitions.find((definition) =>
+                definition.kind === 'country' && String(definition.id) === String(form.countryId)
+            )?.name || form.country || null,
             bankAccounts: bankAccountsToSave.map((account) => ({
                 id: account.id || null,
                 bankDefinitionId: Number(account.bankDefinitionId),
@@ -296,6 +298,59 @@ function CurrentsPage({ shortcutMap = { NEW_RECORD: 'Ctrl+N', EDIT_RECORD: 'Ctrl
             </select>
         </label>
     );
+    const setNameSelect = (key, label, kind) => {
+        const options = definitions.filter((definition) =>
+            definition.kind === kind && (definition.isActive || definition.name === form[key]));
+        const hasUnlistedValue = form[key] && !options.some((definition) => definition.name === form[key]);
+        return (
+            <label key={key} style={{ fontSize: '13px', fontWeight: 600, color: '#334155' }}>
+                {label}
+                <select value={form[key] || ''} onChange={(event) => updateForm(key, event.target.value)} style={inputStyle}>
+                    <option value="">Seçilmedi</option>
+                    {hasUnlistedValue && <option value={form[key]}>{form[key]} (mevcut)</option>}
+                    {options.map((definition) => (
+                        <option key={definition.id} value={definition.name}>
+                            {definition.name}{definition.isActive ? '' : ' (Pasif)'}
+                        </option>
+                    ))}
+                </select>
+            </label>
+        );
+    };
+    const countryOptions = financeDefinitions.filter((definition) =>
+        definition.kind === 'country' &&
+        (definition.isActive || String(definition.id) === String(form.countryId))
+    );
+    const setCountrySelect = () => {
+        const hasUnlistedValue = form.countryId &&
+            !countryOptions.some((definition) => String(definition.id) === String(form.countryId));
+        return (
+            <label style={{ fontSize: '13px', fontWeight: 600, color: '#334155' }}>
+                Ülke
+                <select
+                    value={form.countryId || ''}
+                    onChange={(event) => {
+                        const countryId = event.target.value;
+                        const selected = countryOptions.find((definition) => String(definition.id) === countryId);
+                        setForm((current) => ({
+                            ...current,
+                            countryId,
+                            country: selected?.name || (countryId ? current.country : ''),
+                        }));
+                    }}
+                    style={inputStyle}
+                >
+                    <option value="">Seçilmedi</option>
+                    {hasUnlistedValue && <option value={form.countryId}>{form.country || 'Mevcut ülke'} (mevcut)</option>}
+                    {countryOptions.map((definition) => (
+                        <option key={definition.id} value={definition.id}>
+                            {definition.code} - {definition.name}{definition.isActive ? '' : ' (Pasif)'}
+                        </option>
+                    ))}
+                </select>
+            </label>
+        );
+    };
     const updateBankAccount = (index, key, value) => {
         setBankAccounts((current) => current.map((account, accountIndex) =>
             accountIndex === index ? { ...account, [key]: value } : account
@@ -456,17 +511,15 @@ function CurrentsPage({ shortcutMap = { NEW_RECORD: 'Ctrl+N', EDIT_RECORD: 'Ctrl
                                 {setInput('phone2', 'Telefon No2', 40, 'tel')}
                                 {setInput('faxNumber', 'Fax', 40, 'tel')}
                                 {setInput('email', 'Mail Adresi', 254, 'email')}
-                                {setInput('district', 'İlçe', 100)}
-                                {setInput('city', 'Şehir', 100)}
-                                {setInput('countryId', 'ÜlkeID', 10, 'number')}
-                                {setInput('country', 'Ülke', 100)}
+                                {setNameSelect('district', 'İlçe', 'district')}
+                                {setNameSelect('city', 'Şehir', 'city')}
+                                {setCountrySelect()}
                                 {setSelect('paymentMethodId', 'Ödeme Şekli', 'payment-method')}
                                 {setSelect('paymentTermId', 'Ödeme Vadesi', 'payment-term')}
                                 {setInput('responsibleName', 'Aracı', 150)}
                                 {setInput('taxNumber', 'Vergi No', 30)}
                                 {setInput('taxOffice', 'Vergi Dairesi', 100)}
                                 {setSelect('categoryId', 'Yetki Tip', 'category')}
-                                {setInput('section', 'Kısım', 100)}
                                 <label style={{ gridColumn: '1 / -1', fontSize: '13px', fontWeight: 600, color: '#334155' }}>
                                     Adres
                                     <textarea maxLength={500} rows={3} value={form.address || ''} onChange={(event) => updateForm('address', event.target.value)} style={{ ...inputStyle, resize: 'vertical' }} />

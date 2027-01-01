@@ -12,10 +12,13 @@ export const CURRENT_DEFINITION_SCREENS = [
     { id: 'current-payment-method-definitions', kind: 'payment-method', label: 'Ödeme Şekli', permission: 'currents.menu', ready: true, favorite: true, aliases: ['ödeme şekilleri', 'ödeme yöntemi'] },
     { id: 'current-payment-term-definitions', kind: 'payment-term', label: 'Ödeme Vadeleri', permission: 'currents.menu', ready: true, favorite: true, aliases: ['ödeme vadesi', 'ödeme vadeleri'] },
     { id: 'current-activity-definitions', kind: 'activity', label: 'Faaliyet Listesi', permission: 'currents.menu', ready: true, favorite: true, aliases: ['faaliyet listesi', 'faaliyet tanımları'] },
+    { id: 'current-city-definitions', kind: 'city', label: 'Şehir Listesi', permission: 'currents.menu', ready: true, favorite: true, aliases: ['şehir listesi', 'şehir tanımları'] },
+    { id: 'current-district-definitions', kind: 'district', label: 'İlçe Listesi', permission: 'currents.menu', ready: true, favorite: true, aliases: ['ilçe listesi', 'ilçe tanımları'] },
 ];
 
 export const FINANCE_DEFINITION_SCREENS = [
     { id: 'finance-banks', kind: 'bank', label: 'Banka Listesi', permission: 'finance.menu', ready: true, favorite: true, aliases: ['banka listesi', 'banka tanımları'] },
+    { id: 'finance-countries', kind: 'country', label: 'Ülke Listesi', permission: 'finance.menu', ready: true, favorite: true, aliases: ['ülke listesi', 'ülke tanımları'] },
     { id: 'finance-cards', kind: 'card', label: 'Kart Listesi', permission: 'finance.menu', ready: true, favorite: true, aliases: ['kart listesi', 'kart tanımları'] },
     { id: 'finance-currencies', kind: 'currency', label: 'Döviz Cinsi', permission: 'finance.menu', ready: true, favorite: true, aliases: ['döviz cinsi', 'para birimleri'] },
     { id: 'finance-document-types', kind: 'document-type', label: 'Evrak Tipi', permission: 'finance.menu', ready: true, favorite: true, aliases: ['evrak tipi', 'finans evrak tipleri'] },

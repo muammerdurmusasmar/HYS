@@ -25,6 +25,8 @@ const kinds = [
     { key: 'payment-method', label: 'Ödeme Şekli' },
     { key: 'payment-term', label: 'Ödeme Vadeleri' },
     { key: 'activity', label: 'Faaliyet Listesi' },
+    { key: 'city', label: 'Şehir Listesi' },
+    { key: 'district', label: 'İlçe Listesi' },
 ];
 const columns = [
     { key: 'id', label: 'ID', value: (row) => row.id },

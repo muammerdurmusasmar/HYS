@@ -9,6 +9,7 @@ const API_URL = 'https://localhost:7027/api/finance-definitions';
 const PERSONNEL_URL = `${API_URL}/personnel-lookups`;
 const TITLES = {
     bank: 'Banka Listesi',
+    country: 'Ülke Listesi',
     card: 'Kart Listesi',
     currency: 'Döviz Cinsi',
     'document-type': 'Evrak Tipi',
